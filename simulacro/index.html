@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- PREGUNTA QUE RESPONDE ESTE PROTOTIPO (v2, 4-dic): ¿qué forma de hacer el simulacro se parece más al oficial (cuadernillo + plantilla)
      sin perder los datos por pregunta: dos pasadas con «Ver todas» (C2), papel + plantilla en el móvil (D) o cuadernillo y plantilla a la vez en pantalla grande (E)?
-     Se genera con tests-app-simulacro-generar.py. Variante por enlace: ?v=c2|d|e. Con ?u=nombre y ?v=x se oculta el selector. Cuadernillo imprimible: ?print=1. -->
+     Se genera con tests-app-simulacro-generar.py (--modo c2|d fija la variante; sin --modo, prototipo con selector). Con modo fijado, ?v= se ignora salvo con ?proto=1. Variante por enlace en prototipo: ?v=c2|d|e. Con ?u=nombre y ?v=x se oculta el selector. Cuadernillo imprimible: ?print=1. -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -126,11 +126,13 @@ const L = 'abc';
 const RARO = ['Confusa','Dos valen','Clave discutible','Fuera de temario'];
 const MOT = ['No lo sabía','Lo leí mal','Dudé entre dos'];
 const QS = new URLSearchParams(location.search);
+const MODO = 'c2'.startsWith('__') ? '' : 'c2';   // variante fijada por el generador (--modo c2|d)
+const PROTO = new URLSearchParams(location.search).has('proto');   // ?proto=1: selector de variantes para pruebas
 const VARS = {c2:'Dos pasadas · tarjetas o «Ver todas»', d:'Papel + plantilla de respuestas', e:'Cuadernillo y plantilla a la vez'};
 const VK = Object.keys(VARS);
-const V = (()=>{ let v = (QS.get('v') || QS.get('variant') || 'c2').toLowerCase(); if(v==='c') v='c2'; return VARS[v] ? v : 'c2'; })();
+const V = (()=>{ if(MODO && !PROTO) return MODO; let v = (QS.get('v') || QS.get('variant') || MODO || 'c2').toLowerCase(); if(v==='c') v='c2'; return VARS[v] ? v : 'c2'; })();
 const PRINT = QS.has('print');
-const FIJO = QS.has('u') && (QS.has('v') || QS.has('variant'));   // enlace para Kevin o Juanma: sin selector
+const FIJO = (MODO && !PROTO) || (QS.has('u') && (QS.has('v') || QS.has('variant')));   // enlace para Kevin o Juanma: sin selector
 const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30);
 const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (U || 'anon');
 const QKEY = 'cunda-cola-' + (U || 'anon');
@@ -163,7 +165,7 @@ if(!FIJO && !PRINT){
 let cola = load(QKEY) || [];
 function ev(event, props){
   cola.push({event, distinct_id: S.u || 'anon', timestamp: new Date().toISOString(),
-    properties: Object.assign({simulacro: T.id, usuario: S.u || 'anon', variante: V, $process_person_profile: false}, props)});
+    properties: Object.assign({simulacro: T.id, usuario: S.u || 'anon', variante: V, modo: MODO && !PROTO ? (MODO === 'd' ? 'examen' : 'normal') : 'prototipo', $process_person_profile: false}, props)});
   store(QKEY, cola); enviar();
 }
 let enviando = false;
@@ -202,6 +204,7 @@ function inicio(){
   $('#app').innerHTML = `<div class="fade">
   <p class="mute small">Cunda · ${esc(T.modalidad)}</p>
   <h1>${esc(T.titulo)}</h1>
+  ${V==='d' ? `<div class="ci"><b>Simulacro en condiciones de examen: lee en papel y marca en la plantilla.</b></div>` : ''}
   ${T.aviso ? `<div class="ci"><b>${esc(T.aviso)}</b></div>` : ''}
   <div class="box"><ul>
     <li>${N} preguntas, tres respuestas, una correcta.</li>
