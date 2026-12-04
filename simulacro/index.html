@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<!-- PREGUNTA QUE RESPONDE ESTE PROTOTIPO (v2, 4-dic): ¿qué forma de hacer el simulacro se parece más al oficial (cuadernillo + plantilla)
+     sin perder los datos por pregunta: dos pasadas con «Ver todas» (C2), papel + plantilla en el móvil (D) o cuadernillo y plantilla a la vez en pantalla grande (E)?
+     Se genera con tests-app-simulacro-generar.py. Variante por enlace: ?v=c2|d|e. Con ?u=nombre y ?v=x se oculta el selector. Cuadernillo imprimible: ?print=1. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Cunda · Simulacro de ejemplo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Cunda · simulacro · 3 variantes. Modo operar: dentro del examen manda la Calma (nada de reloj grande que se mueve).
+   Tipo: Onest (fuente única). Color: papel cálido y tinta; brasa solo para el último minuto y los fallos. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf8f3,#171513);--panel:light-dark(#f1ece4,#24211e);--ink:light-dark(#1d1b18,#f1ece4);
+--mute:light-dark(#655e55,#a59d92);--line:light-dark(#ddd5c9,#3a352f);--brasa:light-dark(#b8400f,#f0773f);
+--ok:light-dark(#2c6e45,#6cc48c);--sel:light-dark(#1d1b18,#f1ece4);--selink:light-dark(#fbf8f3,#171513)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:16px max(16px,4vw) max(96px,env(safe-area-inset-bottom))}
+h1,h2{line-height:1.1;text-wrap:balance;margin:0 0 12px;font-weight:700}
+h1{font-size:clamp(26px,6vw,36px)}h2{font-size:20px;margin-top:28px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.box{background:var(--panel);border-radius:14px;padding:16px 18px;margin:16px 0}
+.box ul{margin:0;padding-left:20px}.box li{margin:6px 0}
+button,.btn{font:600 16px Onest,sans-serif;min-height:48px;padding:10px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--brasa);outline-offset:2px}
+input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.bar{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.clock{font-weight:600;font-size:16px;color:var(--mute)}.clock.low{color:var(--brasa);font-weight:700}
+.qn{font-weight:600;font-size:14px;color:var(--mute);margin:0 0 6px}
+.qt{font-size:clamp(18px,4.6vw,21px);font-weight:600;line-height:1.4;margin:0 0 16px}
+.opt{display:flex;gap:12px;align-items:center;justify-content:flex-start;width:100%;text-align:left;font-weight:500;line-height:1.4;margin:0 0 10px;padding:14px;min-height:56px}
+.opt b{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.opt.on{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.row>*{flex:1 1 0}
+.tog.on{border-color:var(--ink);border-width:2.5px}
+.flag.on{border-color:var(--brasa);color:var(--brasa);border-width:2.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{flex:1 1 28%;min-height:44px;font-weight:500;font-size:15px}
+.chips.two button{flex-basis:40%}
+.chips button.on{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-top:22px}
+.grid button{min-height:44px;padding:0;font-size:14px;font-weight:500}
+.grid .ans{background:var(--panel)}.grid .cur{border-color:var(--ink);border-width:2.5px}
+.grid .dud::after{content:"?";color:var(--brasa);margin-left:1px}.grid .fl::after{content:"⚑";color:var(--brasa);font-size:11px;margin-left:1px}
+.big{font-weight:700;font-size:clamp(56px,16vw,88px);line-height:1;margin:6px 0}
+.card{border-top:1px solid var(--line);padding:16px 0}
+.card .qt{font-size:17px;margin-bottom:8px}
+.ans-l{margin:4px 0;font-size:15px}.ans-l.k{color:var(--ok);font-weight:600}.ans-l.x{color:var(--brasa);text-decoration:line-through}
+.cita{border-left:3px solid var(--line);padding:4px 0 4px 12px;margin:10px 0;font-size:15px}
+.cita .src{font-weight:600;font-size:13px;color:var(--mute);display:block;margin-bottom:2px}
+.tag{display:inline-block;font-weight:600;font-size:13px;padding:2px 8px;border-radius:6px;background:var(--panel);margin:0 6px 6px 0}
+.tag.bad{background:var(--brasa);color:#fff}.tag.ok{color:var(--ok)}
+.ci{background:var(--panel);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin:16px 0}.seg button{flex:1;border:0;border-radius:0;min-height:44px}
+.seg button.on{background:var(--sel);color:var(--selink)}
+.aviso{font-size:13px;color:var(--mute);margin-top:18px}
+.err{color:var(--brasa);font-weight:600;min-height:1.4em}
+/* --- B · Hoja: el cuadernillo entero, como en papel --- */
+.tline{height:3px;background:var(--line);border-radius:2px;overflow:hidden;flex:1}.tline i{display:block;height:100%;background:var(--mute)}
+.tline.low i{background:var(--brasa)}
+.hq{padding:18px 0 14px;border-bottom:1px solid var(--line);scroll-margin-top:64px}
+.hq .qt{font-size:17px;margin-bottom:10px}
+.hopt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;font-weight:500;font-size:16px;line-height:1.4;padding:10px 4px;min-height:44px;border:0;border-radius:8px;background:none;justify-content:flex-start}
+.hopt b{flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--mute);display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--mute)}
+.hopt.on b{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.hopt.on{font-weight:600}
+.hmini{display:flex;gap:8px;margin-top:4px}.hmini button{min-height:36px;padding:4px 12px;font-size:14px;font-weight:500;border-radius:9px}
+.hfoot{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,4vw) max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;max-width:720px;margin:0 auto}
+.hfoot>*{flex:1 1 0}
+/* --- C · Dos pasadas: tarjetas, «Luego» y repaso guiado --- */
+.ccard{background:var(--panel);border-radius:18px;padding:18px 16px 14px;margin-top:6px;touch-action:pan-y;transition:transform .18s ease,opacity .18s ease}
+.ccard.out{transform:translateX(-40px);opacity:0}
+.ccard .opt{background:var(--bg)}
+.ccard .opt.on{background:var(--sel)}
+.phase{display:inline-block;font-weight:600;font-size:13px;padding:3px 10px;border-radius:999px;border:1.5px solid var(--line)}
+.ritmo{font-size:14px;color:var(--mute)}
+.pdots{display:flex;gap:3px;margin:10px 0 0}.pdots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.pdots i.a{background:var(--mute)}.pdots i.l{background:var(--brasa);opacity:.55}.pdots i.c{background:var(--ink)}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin-top:10px}
+/* --- D y E · plantilla de respuestas (como la hoja del oficial) --- */
+.plant{border-top:1px solid var(--line)}
+.prow{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.prow button{min-height:44px;padding:0;border-radius:10px;font-size:17px}
+.prow .pn{flex:0 0 58px;border:0;background:none;font-weight:700;font-size:19px;justify-content:flex-start;padding-left:4px}
+.prow .pn small{font-size:11px;color:var(--mute);margin-left:3px}
+.prow .pb{flex:1 1 0;font-weight:700}
+.prow .pb.on{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.prow .pd,.prow .pf{flex:0 0 40px;font-size:15px;color:var(--mute)}
+.prow .pd.on{border-color:var(--ink);border-width:2.5px;color:var(--ink)}
+.prow .pf.on{border-color:var(--brasa);color:var(--brasa);border-width:2.5px}
+.penun{padding:8px 4px 12px}.penun .qt{font-size:16px;margin-bottom:6px}
+.cq{padding:12px 0;border-bottom:1px solid var(--line);scroll-margin-top:64px}.cq .qt{font-size:17px;margin-bottom:6px;font-weight:500}
+body.ancho main{max-width:1240px}
+.dos{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:28px;align-items:start}
+.lado{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;padding-right:4px}
+.print{max-width:760px;margin:0 auto}.print .cq{break-inside:avoid}
+@media print{.noprint,#proto{display:none!important}body{background:#fff;color:#000;font-size:12pt}main{padding:0}.print .cq{padding:6px 0}}
+/* --- Barra del prototipo (ajena al diseño a propósito) --- */
+#proto{position:sticky;top:0;z-index:9;background:#111;color:#ffe14d;font:600 13px ui-monospace,Menlo,monospace;display:flex;align-items:center;gap:8px;padding:6px max(10px,3vw)}
+#proto button{font:inherit;min-height:34px;padding:2px 12px;border-radius:6px;border:1px solid #ffe14d;background:#111;color:#ffe14d}
+#proto span{flex:1;text-align:center}
+#proto + main .bar{top:46px}
+@media(prefers-reduced-motion:no-preference){.fade{animation:f .2s ease}@keyframes f{from{opacity:0;transform:translateY(4px)}}}
+@media(prefers-reduced-motion:reduce){.ccard{transition:none}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Cargando…</h1></main>
+<script>
+{
+const T = {"id": "sim-ejemplo", "titulo": "Simulacro de ejemplo", "modalidad": "Simulacro completo", "aviso": "BORRADOR con 10 preguntas inventadas (EJEMPLO): no estudies con ellas.", "k": "fSJhIjoiMDEiLCJiIjoiOSIsImIiOiI4IiwiYyI6IjciLCJiIjoiNiIsImIiOiI1IiwiYSI6IjQiLCJjIjoiMyIsImIiOiIyIiwiYSI6IjEiew==", "i": "fX0iLm9scG1lamUgZWQgb2NpbmPDqXQgb3RhRCIgOiJscHhlIiAsIi4wOCBvdHJldXAgbGUgb3RjZWZlZCByb3AgYXppbGl0dSBQIiA6ImF0aWMiICwiMiBuw7NpY2NlcyIgOiJ0cmEiICwib2xwbWVqZSBlZCBuw7NpY2FjaWZpY2Vwc0UiIDoiYW1yb24ieyA6IjAxIiAsfSIuYWplaXYgbsOzaWNjYWRlciBhbCBzZSBhIGFsIDpzZXJ0IG5hcmUgb2xwbWVqZSBlZCBhbXJvZmVyIGFsIGVkIHNldG5BIiA6ImxweGUiICwiLnNvw7FhIG9jbmljIGVkIHplZGlsYXYgYW51IMOhcmRuZXQgYWljbmVjaWwgYUwiIDoiYXRpYyIgLCIxMDEgLnRyYSIgOiJ0cmEiICwiRiBvbHBtZWplIGVkIGFtcm9OIiA6ImFtcm9uInsgOiI5IiAsfSIubSBlYmlyY3NlIGVzICxwIGV0bkEiIDoibHB4ZSIgLCIub2xlZG9tIGVkIGV2cmlzIGV1cSBvaGNlaCBvIG9zYUMgLm0gLm9scG1lamUiIDoiYXRpYyIgLCJvbHBtZWplIC52IC5zIiA6InRyYSIgLCJvbHBtZWplIGVkIG9pcmFub2ljY2lEIiA6ImFtcm9uInsgOiI4IiAsfSIubGFpY2lmbyBsZSBuZSBlbGFzIG9uIGlzYWMgZXVxIGFtcm9OIiA6ImxweGUiICwiLkMgZGFkdWlDIG5lIGVkZXMgdXMgw6FyZG5ldCBvbHBtZWplIGVkIG9uYWdyw7MgbEUiIDoiYXRpYyIgLCI2IG9sb2NvdG9yUCIgOiJ0cmEiICwib2xwbWVqZSBlZCBvZGF0YXJUIiA6ImFtcm9uInsgOiI3IiAsfSIuYW1yb24gYW1zaW0gYWwgZWQgc2VsYWVyIG5vcyBzYXJmaWMgc2VydCBzYWwgOnNvw7FhIHNlcnQgc29sIGEgc2V2YXJnIHl1bSBzYWwgeSBzZXNlbSBzaWVzIHNvbCBhIHNldmVsIHNhTCIgOiJscHhlIiAsIi5zb8OxYSBzb2Qgc29sIGEgbsOhcmliaXJjc2VycCBzZXZhcmcgc2Vub2ljY2FyZm5pIHNhTCIgOiJhdGljIiAsIjEuNjUgLnRyYSIgOiJ0cmEiICwiRSBvbHBtZWplIGVkIGFtcm9OIiA6ImFtcm9uInsgOiI2IiAsfSIuwrt5ZWwgbmlzIGFpcmV0YW3CqyBhw61yb2dldGFjIDpyb3R1YSBlZCBvbmlmIGVsbGF0ZUQiIDoibHB4ZSIgLCIuc29wdXJnIGVkIHNvcGl0IHNlcnQgZXVnbml0c2lkIFgiIDoiYXRpYyIgLCIyIC5wYWMiIDoidHJhIiAsIm9scG1lamUgZWQgbGF1bmFNIiA6ImFtcm9uInsgOiI1IiAsfSIub2NpbGLDunAgb24gLG9kYXZyZXNlciBzZSBvcnRzaWdlciBsRSIgOiJscHhlIiAsIi5zb8OxYSBvY25pYyBldG5hcnVkIHNvdGFkIHNvbCDDoXJhdnJlc25vYyBldXEgLHNhYmV1clAgZWQgbsOzaWNjZXJpRCBhbCDDoXJhbm9pdHNlZyBvbCB5IG9kYXZyZXNlciByZXRjw6FyYWMgw6FyZG5ldCBvcnRzaWdlciBsRSIgOiJhdGljIiAsIjggLnRyYSIgOiJ0cmEiICwiRCBvbHBtZWplIGVkIGFtcm9OIiA6ImFtcm9uInsgOiI0IiAsfSIub2x1Y8OtdHJhIGxlZCBsYXJldGlsIG96YWxQIiA6ImxweGUiICwiLnNlc2VtIHNpZXMgZWQgb3phbHAgbGUgbmUgw6FyYXRuZXNlcnAgZXMgZHV0aWNpbG9zIGFMIiA6ImF0aWMiICwiMi4xNCAudHJhIiA6InRyYSIgLCJDIG9scG1lamUgZWQgYW1yb04iIDoiYW1yb24ieyA6IjMiICx9Ii5uZWRpc2VycCBvbiBldXEgYW1yb24gYW1zaW0gYWwgZWQgc2VsYWVyIHNvbmFncsOzIG5vcyBzZW5vaWNwbyBzb2Qgc2FydG8gc2FMIiA6ImxweGUiICwiLnNhYmV1clAgZWQgcm90Y2VyaUQgbGUgcm9wIGFkaWRpc2VycCDDoXJhdHNlIG9scG1lakUgZWQgbsOzaXNpbW9DIGFMIiA6ImF0aWMiICwiMjEgLnRyYSIgOiJ0cmEiICwiQiBvbHBtZWplIGVkIGFtcm9OIiA6ImFtcm9uInsgOiIyIiAsfSIub3JlbcO6biBsZSBjIGFsIHkgYXJiYWxhcCBhbnUgYWlibWFjIGIgYWwgO3NlbGliw6FoIGVjaWQgYW1yb24gYUwiIDoibHB4ZSIgLCIuc2VsaWLDoWggc2HDrWQgemVpZCBhZGFjIMOhcmludWVyIGVzIGFiZXVyUCBlZCBvamVzbm9DIGxFIiA6ImF0aWMiICwiMS4zIC50cmEiIDoidHJhIiAsIkEgb2xwbWVqZSBlZCBhbXJvTiIgOiJhbXJvbiJ7IDoiMSJ7", "preguntas": [{"n": 1, "q": "EJEMPLO · Según la norma inventada A, el Consejo de Prueba se reúne:", "o": ["Cada 10 días hábiles.", "Cada 10 días naturales.", "Cada 15 días hábiles."], "tema": 8, "ci": null}, {"n": 2, "q": "EJEMPLO · ¿Quién preside la Comisión de Ejemplo?", "o": ["El Subdirector de Pruebas.", "El Director de Pruebas.", "El Secretario de Pruebas."], "tema": 7, "ci": null}, {"n": 3, "q": "EJEMPLO · El plazo para presentar la solicitud de ejemplo es de:", "o": ["Un mes.", "Tres meses.", "Seis meses."], "tema": 10, "ci": null}, {"n": 4, "q": "EJEMPLO · Señale la opción INCORRECTA sobre el registro de ejemplo:", "o": ["Es público.", "Lo gestiona la Dirección de Pruebas.", "Sus datos se conservan cinco años."], "tema": 26, "ci": null}, {"n": 5, "q": "EJEMPLO · El autor inventado X clasificó los grupos de ejemplo en:", "o": ["Dos tipos.", "Tres tipos.", "Cinco tipos."], "tema": 29, "ci": "materia sin ley"}, {"n": 6, "q": "EJEMPLO · La infracción de ejemplo prescribe a los:", "o": ["Seis meses.", "Dos años.", "Tres años."], "tema": 11, "ci": null}, {"n": 7, "q": "EJEMPLO · El órgano de ejemplo tiene su sede en:", "o": ["Ciudad A.", "Ciudad B.", "Ciudad C."], "tema": 4, "ci": "norma que casi no cae"}, {"n": 8, "q": "EJEMPLO · ¿Cuál de estas palabras está bien escrita?", "o": ["Ejenplo.", "Ejemplo.", "Egemplo."], "tema": 37, "ci": null}, {"n": 9, "q": "EJEMPLO · Según la norma inventada F, la licencia de ejemplo dura:", "o": ["Tres años.", "Cinco años.", "Diez años."], "tema": 42, "ci": "detalle fino"}, {"n": 10, "q": "EJEMPLO · El protocolo de red inventado P usa por defecto el puerto:", "o": ["80.", "443.", "8080."], "tema": 39, "ci": null}]};
+const PH_KEY = '__POSTHOG_KEY__';           // clave pública del proyecto de PostHog (Cloud EU)
+const PH_URL = 'https://eu.i.posthog.com/batch/';
+const PH_ON = PH_KEY && !PH_KEY.startsWith('__');
+const dec = s => JSON.parse(Array.from(decodeURIComponent(escape(atob(s)))).reverse().join(''));
+const K = dec(T.k);
+{ const I = dec(T.i); T.preguntas.forEach(p => Object.assign(p, I[p.n] || {})); }
+const N = T.preguntas.length, LIMIT = N * 30;  // 30 s por pregunta: 100 → 50 min, como el oficial
+const L = 'abc';
+const RARO = ['Confusa','Dos valen','Clave discutible','Fuera de temario'];
+const MOT = ['No lo sabía','Lo leí mal','Dudé entre dos'];
+const QS = new URLSearchParams(location.search);
+const VARS = {c2:'Dos pasadas · tarjetas o «Ver todas»', d:'Papel + plantilla de respuestas', e:'Cuadernillo y plantilla a la vez'};
+const VK = Object.keys(VARS);
+const V = (()=>{ let v = (QS.get('v') || QS.get('variant') || 'c2').toLowerCase(); if(v==='c') v='c2'; return VARS[v] ? v : 'c2'; })();
+const PRINT = QS.has('print');
+const FIJO = QS.has('u') && (QS.has('v') || QS.has('variant'));   // enlace para Kevin o Juanma: sin selector
+const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30);
+const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (U || 'anon');
+const QKEY = 'cunda-cola-' + (U || 'anon');
+let S = load(SKEY) || {vista:'tarjeta', fase:'inicio', u:U, resp:{}, dud:{}, raro:{}, raroTxt:{}, seg:{}, cambios:{}, mot:{}, luego:{}, pasada:1, cur:0, ini:null, fin:null, gastado:0, ver:'fallos'};
+S.luego = S.luego || {}; S.pasada = S.pasada || 1;
+let tick = null, lastT = null, onKey = null;
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+function store(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+const save = () => store(SKEY, S);
+const mmss = s => Math.floor(Math.max(0,s)/60) + ':' + String(Math.max(0,Math.floor(s%60))).padStart(2,'0');
+const Q = n => T.preguntas.find(p => p.n === n);
+const left = () => LIMIT - S.gastado - (lastT ? (Date.now()-lastT)/1000 : 0);
+
+/* ---- Barra del prototipo: elegir variante (← → o teclado) ---- */
+if(!FIJO && !PRINT){
+  const bar = document.createElement('div'); bar.id = 'proto';
+  const i = VK.indexOf(V);
+  bar.innerHTML = `<button id="pv" aria-label="Variante anterior">←</button><span>${V.toUpperCase()} · ${VARS[V]}</span><button id="nv" aria-label="Variante siguiente">→</button>`;
+  document.body.prepend(bar);
+  const ir = d => { const q = new URLSearchParams(location.search); q.set('v', VK[(i + d + VK.length) % VK.length]); q.delete('variant'); location.search = q.toString(); };
+  $('#pv').onclick = () => ir(-1); $('#nv').onclick = () => ir(1);
+  addEventListener('keydown', e => { const t = document.activeElement; if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if(e.key === 'ArrowLeft' && e.altKey) ir(-1); if(e.key === 'ArrowRight' && e.altKey) ir(1); });
+}
+
+/* ---- Envío a PostHog: cola guardada en el móvil; reintenta hasta que llega ---- */
+let cola = load(QKEY) || [];
+function ev(event, props){
+  cola.push({event, distinct_id: S.u || 'anon', timestamp: new Date().toISOString(),
+    properties: Object.assign({simulacro: T.id, usuario: S.u || 'anon', variante: V, $process_person_profile: false}, props)});
+  store(QKEY, cola); enviar();
+}
+let enviando = false;
+async function enviar(){
+  if(!PH_ON || enviando || !cola.length) return;
+  enviando = true; const lote = cola.slice(0, 50);
+  try{
+    const r = await fetch(PH_URL, {method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true,
+      body: JSON.stringify({api_key: PH_KEY, batch: lote})});
+    if(r.ok){ cola = cola.slice(lote.length); store(QKEY, cola); }
+  }catch(e){}
+  enviando = false;
+  if(cola.length) setTimeout(enviar, 15000);
+}
+addEventListener('online', enviar); document.addEventListener('visibilitychange', enviar);
+
+function nota(){ let a=0,e=0; for(const p of T.preguntas){ const r=S.resp[p.n]; if(!r) continue; r===K[p.n]?a++:e++; } return {a, e, b:N-a-e, n:Math.max(0,(a-e/2)*10/N)}; }
+const go = f => { S.fase = f; save(); render(); scrollTo(0,0); };
+function render(){ clearInterval(tick); tick = null; if(onKey){ removeEventListener('keydown', onKey); onKey = null; }
+  if(PRINT) return printView();
+  ({inicio, test: ({c2: () => (S.vista==='todas' ? testB() : testC()), d:testD, e:testE})[V], fin})[S.fase](); if(S.fase==='test') bindVista(); }
+/* tiempo: se suma a la pregunta n el rato desde la última interacción */
+function flushTo(n){ const now = Date.now(), d = (now-lastT)/1000; lastT = now; if(n) S.seg[n] = (S.seg[n]||0) + d; S.gastado += d; save(); }
+function elegir(n, o){ if(S.resp[n] && S.resp[n] !== o) S.cambios[n] = (S.cambios[n]||0) + 1; S.resp[n] = o; }
+function reloj(onTick){ tick = setInterval(() => { const l = left(); onTick(l); if(l <= 0){ flushTo(null); S.agotado = true; entregar(); } }, 500); }
+function raroUI(n){ const raro = S.raro[n] !== undefined; if(!raro) return '';
+  return `<div class="chips two" data-rc="${n}">${RARO.map((d,j)=>`<button class="${S.raro[n]===j?'on':''}" data-r="${j}">${d}</button>`).join('')}</div>
+    <input style="margin-top:8px" data-rt="${n}" maxlength="140" placeholder="Algo más (opcional)" value="${esc(S.raroTxt[n])}">`; }
+
+function vistaUI(){ if(V!=='c2') return ''; return `<div class="seg" style="margin:0 0 8px"><button data-vt="tarjeta" class="${S.vista!=='todas'?'on':''}">Tarjeta</button><button data-vt="todas" class="${S.vista==='todas'?'on':''}">Ver todas</button></div>`; }
+function bindVista(){ $$('[data-vt]').forEach(b => b.onclick = () => { if(S.vista === b.dataset.vt) return; flushTo(null); S.vista = b.dataset.vt; ev('simulacro_vista', {vista: S.vista}); save(); render(); scrollTo(0,0); }); }
+function inicio(){
+  const como = {c2:'Primera pasada: contesta las que sepas y deja para «Luego» las demás (o desliza a la izquierda). Después repasas solo las que dejaste y las que dudaste. Con «Ver todas» ves el examen entero seguido, como el cuadernillo, y vuelves cuando quieras.',
+    d:'Como el oficial: lee el cuadernillo en papel (o en otra pantalla) y marca aquí, en la plantilla, solo la letra de cada pregunta. Descarga o imprime el cuadernillo antes de empezar.',
+    e:'Como el oficial, en una pantalla grande: el cuadernillo a la izquierda y la plantilla a la derecha. En el móvil, toca el número para ver el enunciado.'}[V];
+  $('#app').innerHTML = `<div class="fade">
+  <p class="mute small">Cunda · ${esc(T.modalidad)}</p>
+  <h1>${esc(T.titulo)}</h1>
+  ${T.aviso ? `<div class="ci"><b>${esc(T.aviso)}</b></div>` : ''}
+  <div class="box"><ul>
+    <li>${N} preguntas, tres respuestas, una correcta.</li>
+    <li><b>${mmss(LIMIT)} minutos</b>, de una vez y sin consultar.</li>
+    <li>Cada fallo resta medio acierto; en blanco no resta.</li>
+    <li>${como}</li>
+    <li>«Dudo» si contestas dudando. «⚑ Algo raro» si la pregunta te parece mal hecha (opcional).</li>
+  </ul></div>
+  ${S.u ? '' : `<label class="small mute" for="nom">Tu nombre</label><input id="nom" autocomplete="given-name">`}
+  ${V==='d' ? `<a class="btn" style="width:100%;margin-bottom:12px" href="${location.pathname}?print=1" target="_blank" rel="noopener">Descargar cuadernillo (para imprimir o PDF)</a>` : ''}
+  <p class="err" id="e"></p>
+  <button class="primary" id="go" style="width:100%">Empezar · el reloj arranca al pulsar</button>
+  <p class="aviso">Se guardan tus respuestas y tiempos para mejorar los simulacros. Nada más.</p></div>`;
+  $('#go').onclick = () => {
+    if(!S.u){ const v = ($('#nom').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,''); if(!v){ $('#e').textContent='Escribe tu nombre.'; return; } S.u = v; }
+    S.ini = Date.now(); ev('simulacro_inicio', {preguntas: N}); go('test');
+  };
+}
+
+/* ================= A · Cuadernillo: una por pantalla + rejilla ================= */
+function testA(){
+  const i = S.cur, q = T.preguntas[i], n = q.n, raro = S.raro[n] !== undefined;
+  $('#app').innerHTML = `<div class="bar"><span class="mute small">${Object.keys(S.resp).length} de ${N} contestadas</span><span class="clock ${left()<60?'low':''}" id="clk">${mmss(left())}</span></div>
+  <p class="qn">Pregunta ${n} de ${N}</p><p class="qt">${esc(q.q)}</p>
+  ${q.o.map((o,j)=>`<button class="opt ${S.resp[n]===L[j]?'on':''}" data-o="${L[j]}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}
+  <div class="row"><button class="tog ${S.dud[n]?'on':''}" id="dud">Dudo</button><button class="flag ${raro?'on':''}" id="fl">⚑ Algo raro</button></div>
+  ${raroUI(n)}
+  <div class="row"><button id="prev" ${i===0?'disabled':''}>← Anterior</button><button class="primary" id="next">${i===N-1?'Entregar':'Siguiente →'}</button></div>
+  <div class="grid">${T.preguntas.map((p,k)=>`<button data-g="${k}" class="${S.resp[p.n]?'ans':''} ${k===i?'cur':''} ${S.dud[p.n]?'dud':''} ${S.raro[p.n]!==undefined?'fl':''}" aria-label="Pregunta ${p.n}">${p.n}</button>`).join('')}</div>
+  <div class="row"><button id="clr" ${S.resp[n]?'':'disabled'}>Dejar en blanco</button><button id="end">Entregar</button></div>`;
+  lastT = lastT || Date.now();
+  const flush = () => flushTo(n);
+  const move = k => { flush(); S.cur = k; save(); render(); scrollTo(0,0); };
+  $$('.opt').forEach(b => b.onclick = () => { elegir(n, b.dataset.o); flush(); render(); });
+  $('#dud').onclick = () => { S.dud[n] = !S.dud[n]; flush(); render(); };
+  $('#fl').onclick = () => { if(raro){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; flush(); render(); };
+  bindRaro();
+  $('#clr').onclick = () => { delete S.resp[n]; flush(); render(); };
+  $('#prev').onclick = () => move(i-1);
+  $('#next').onclick = () => i===N-1 ? confirmar(flush) : move(i+1);
+  $$('[data-g]').forEach(b => b.onclick = () => move(+b.dataset.g));
+  $('#end').onclick = () => confirmar(flush);
+  reloj(l => { const c = $('#clk'); if(c){ c.textContent = mmss(l); c.classList.toggle('low', l<60); } });
+}
+function bindRaro(){
+  $$('[data-rc]').forEach(g => { const n = +g.dataset.rc; g.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    S.raro[n] = +b.dataset.r; save(); g.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x===b)); }); });
+  $$('[data-rt]').forEach(inp => inp.oninput = e => { S.raroTxt[+inp.dataset.rt] = e.target.value; save(); });  // sin redibujar: no rompe el dictado
+}
+
+/* ================= B · Hoja: todo el examen seguido, como el papel ================= */
+function testB(){
+  $('#app').innerHTML = `${vistaUI()}<div class="bar" style="flex-wrap:wrap"><span class="mute small" id="cnt"></span><span class="clock ${left()<60?'low':''}" id="clk">${mmss(left())}</span><div class="tline" style="flex-basis:100%" id="tl"><i></i></div></div>
+  ${T.preguntas.map(q => hq(q)).join('')}
+  <div class="hfoot"><button id="sig">Siguiente sin contestar ↓</button><button class="primary" id="end">Entregar</button></div>`;
+  lastT = lastT || Date.now();
+  const upd = () => { $('#cnt').textContent = `${Object.keys(S.resp).length} de ${N} contestadas · ${Object.values(S.dud).filter(Boolean).length} dudas`; };
+  upd();
+  const rebind = n => { const el = $(`#h${n}`); el.outerHTML = hq(Q(n)); bindQ(n); upd(); };
+  function bindQ(n){
+    const el = $(`#h${n}`);
+    el.querySelectorAll('.hopt').forEach(b => b.onclick = () => {
+      flushTo(n); if(S.resp[n] === b.dataset.o){ delete S.resp[n]; } else elegir(n, b.dataset.o); save();
+      el.querySelectorAll('.hopt').forEach(x => x.classList.toggle('on', S.resp[n] === x.dataset.o)); upd(); });
+    el.querySelector('[data-d]').onclick = e => { S.dud[n] = !S.dud[n]; save(); e.currentTarget.classList.toggle('on', !!S.dud[n]); upd(); };
+    el.querySelector('[data-f]').onclick = () => { if(S.raro[n] !== undefined){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; save(); rebind(n); };
+    bindRaro();
+  }
+  T.preguntas.forEach(q => bindQ(q.n));
+  $('#sig').onclick = () => { const q = T.preguntas.find(p => !S.resp[p.n]); if(q) $(`#h${q.n}`).scrollIntoView({behavior:'smooth', block:'start'}); else confirmar(() => flushTo(null)); };
+  $('#end').onclick = () => confirmar(() => flushTo(null));
+  reloj(l => { const c = $('#clk'); if(c){ c.textContent = mmss(l); c.classList.toggle('low', l<60); }
+    const t = $('#tl'); if(t){ t.firstChild.style.width = (100*Math.max(0,l)/LIMIT) + '%'; t.classList.toggle('low', l<60); } });
+}
+function hq(q){ const n = q.n, raro = S.raro[n] !== undefined;
+  return `<div class="hq" id="h${n}"><p class="qn">${n}.</p><p class="qt">${esc(q.q)}</p>
+  ${q.o.map((o,j)=>`<button class="hopt ${S.resp[n]===L[j]?'on':''}" data-o="${L[j]}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}
+  <div class="hmini"><button class="tog ${S.dud[n]?'on':''}" data-d="${n}">Dudo</button><button class="flag ${raro?'on':''}" data-f="${n}">⚑ Algo raro</button></div>
+  ${raroUI(n)}</div>`; }
+
+/* ================= C · Dos pasadas: tarjetas, «Luego» y repaso guiado ================= */
+function colaC(){ // qué preguntas tocan en esta pasada
+  return S.pasada === 1 ? T.preguntas.map((p,k)=>k) : T.preguntas.map((p,k)=>k).filter(k => { const n = T.preguntas[k].n; return S.luego[n] || S.dud[n] || !S.resp[n]; });
+}
+function testC(){
+  const lista = colaC();
+  if(S.pasada === 2 && !lista.length){ return confirmar(() => flushTo(null)); }
+  if(!lista.includes(S.cur)) S.cur = lista[0];
+  const pos = lista.indexOf(S.cur), q = T.preguntas[S.cur], n = q.n, raro = S.raro[n] !== undefined;
+  const pend = T.preguntas.filter(p => S.luego[p.n] || !S.resp[p.n]).length;
+  $('#app').innerHTML = `${vistaUI()}<div class="bar"><span class="phase">${S.pasada===1?'1.ª pasada':'2.ª pasada · repaso'}</span><span class="ritmo" id="rit"></span></div>
+  <p class="qn">${S.pasada===1?`Pregunta ${n} de ${N}`:`Repaso ${pos+1} de ${lista.length} · pregunta ${n}`}</p>
+  <div class="ccard fade" id="card"><p class="qt">${esc(q.q)}</p>
+  ${q.o.map((o,j)=>`<button class="opt ${S.resp[n]===L[j]?'on':''}" data-o="${L[j]}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}
+  <div class="row"><button class="tog ${S.dud[n]?'on':''}" id="dud">Dudo</button><button class="flag ${raro?'on':''}" id="fl">⚑ Algo raro</button></div>
+  ${raroUI(n)}</div>
+  <div class="row"><button id="prev" ${pos===0?'disabled':''}>←</button><button id="luego" style="flex:2">${S.luego[n]?'Quitar de «Luego»':'Luego ↷'}</button><button class="primary" id="next" style="flex:2">${pos===lista.length-1?(S.pasada===1?'Ir al repaso':'Entregar'):'Siguiente →'}</button></div>
+  <p class="hint">${S.pasada===1?'Al contestar pasa sola a la siguiente. Si dudas, pulsa «Dudo» antes. Desliza a la izquierda para dejarla para luego.':'Solo ves las que dejaste para luego, las dudosas y las que están en blanco.'}</p>
+  <div class="pdots">${T.preguntas.map(p=>`<i class="${p.n===n?'c':S.luego[p.n]?'l':S.resp[p.n]?'a':''}"></i>`).join('')}</div>
+  <p class="small mute" style="margin-top:10px">${pend} para luego o en blanco · <button id="end" style="min-height:36px;padding:2px 10px;font-size:14px">Entregar ya</button></p>`;
+  lastT = lastT || Date.now();
+  const flush = () => flushTo(n);
+  const avanzar = () => { flush();
+    if(pos < lista.length-1){ S.cur = lista[pos+1]; save(); anim(); }
+    else if(S.pasada === 1){ S.pasada = 2; S.cur = -1; save(); ev('simulacro_pasada2', {pendientes: colaC().length, segundos: Math.round(S.gastado)}); render(); scrollTo(0,0); }
+    else confirmar(flush); };
+  const anim = () => { const c = $('#card'); if(c && !matchMedia('(prefers-reduced-motion: reduce)').matches){ c.classList.add('out'); setTimeout(render, 160); } else render(); scrollTo(0,0); };
+  $$('.opt').forEach(b => b.onclick = () => { elegir(n, b.dataset.o); if(S.luego[n]) delete S.luego[n]; flush();
+    $$('.opt').forEach(x => x.classList.toggle('on', x===b)); setTimeout(() => { if(!S.dud[n]) avanzar(); else render(); }, 220); });
+  $('#dud').onclick = () => { S.dud[n] = !S.dud[n]; flush(); render(); };
+  $('#fl').onclick = () => { if(raro){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; flush(); render(); };
+  bindRaro();
+  $('#luego').onclick = () => { if(S.luego[n]) { delete S.luego[n]; flush(); render(); } else { S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } };
+  $('#prev').onclick = () => { flush(); S.cur = lista[pos-1]; save(); render(); };
+  $('#next').onclick = avanzar;
+  $('#end').onclick = () => confirmar(flush);
+  // gesto: deslizar a la izquierda = Luego
+  let x0 = null, y0 = null; const card = $('#card');
+  card.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
+  card.addEventListener('touchend', e => { if(x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if(dx < -70 && Math.abs(dy) < 50 && S.pasada === 1){ S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } }, {passive:true});
+  // ritmo, no reloj: cuántas preguntas por delante o por detrás del ritmo del oficial (30 s cada una)
+  const pinta = l => { const r = $('#rit'); if(!r) return; const hechas = T.preguntas.filter(p => S.resp[p.n] || S.luego[p.n]).length;
+    const esperado = Math.floor((LIMIT - l)/30), d = hechas - esperado;
+    r.textContent = l < 60 ? `queda ${mmss(l)}` : (S.pasada===1 ? (d >= 0 ? `vas ${d} por delante` : `vas ${-d} por detrás`) : `quedan ${Math.ceil(l/60)} min`);
+    r.style.color = l < 60 ? 'var(--brasa)' : ''; };
+  pinta(left()); reloj(pinta);
+}
+
+/* ================= D y E · Plantilla de respuestas, como la hoja del oficial ================= */
+function filaP(q, pleg){ const n = q.n, raro = S.raro[n] !== undefined;
+  return `<div class="pr" id="p${n}"><div class="prow">
+    <button class="pn" data-x="${n}" aria-label="Pregunta ${n}">${n}${pleg?'<small>▾</small>':''}</button>
+    ${['a','b','c'].map(l=>`<button class="pb ${S.resp[n]===l?'on':''}" data-o="${l}" aria-label="${n} ${l}">${l}</button>`).join('')}
+    <button class="pd ${S.dud[n]?'on':''}" data-pd="${n}" aria-label="Dudo en la ${n}">?</button>
+    <button class="pf ${raro?'on':''}" data-pf="${n}" aria-label="Algo raro en la ${n}">⚑</button></div>
+    ${pleg && S.abierta === n ? `<div class="penun"><p class="qt">${esc(q.q)}</p>${q.o.map((o,j)=>`<p class="ans-l">${L[j]}) ${esc(o)}</p>`).join('')}</div>` : ''}
+    ${raro ? `<div style="padding:0 0 10px">${raroUI(n)}</div>` : ''}</div>`; }
+function cuadHTML(){ return T.preguntas.map(q => `<div class="cq" id="c${q.n}"><p class="qt"><b>${q.n}.</b> ${esc(q.q)}</p>${q.o.map((o,j)=>`<p class="ans-l">${L[j]}) ${esc(o)}</p>`).join('')}</div>`).join(''); }
+function plantilla(){
+  const ancho = V === 'e' && matchMedia('(min-width: 900px)').matches;
+  const pleg = V === 'e' && !ancho;
+  const cab = `<div class="bar"><span class="mute small" id="cnt"></span><span class="clock ${left()<60?'low':''}" id="clk">${mmss(left())}</span></div>`;
+  const hoja = `<p class="small mute" style="margin:0 0 6px">Plantilla de respuestas · toca la letra (otra vez para borrarla) · ? dudo · ⚑ algo raro${pleg?' · toca el número para ver el enunciado':''}</p>
+    <div class="plant">${T.preguntas.map(q => filaP(q, pleg)).join('')}</div>
+    <div class="row"><button class="primary" id="end">Entregar</button></div>`;
+  document.body.classList.toggle('ancho', ancho);
+  $('#app').innerHTML = ancho
+    ? `${cab}<div class="dos"><div class="cuad"><p class="small mute">Cuadernillo</p>${cuadHTML()}</div><div class="lado">${hoja}</div></div>`
+    : `${cab}${V==='d' ? `<p class="small"><a href="${location.pathname}?print=1" target="_blank" rel="noopener">Abrir el cuadernillo</a></p>` : ''}${hoja}`;
+  lastT = lastT || Date.now();
+  const upd = () => { $('#cnt').textContent = `${Object.keys(S.resp).length} de ${N} marcadas · ${Object.values(S.dud).filter(Boolean).length} dudas`; };
+  upd();
+  const redo = n => { const el = $(`#p${n}`); if(!el) return; el.outerHTML = filaP(Q(n), pleg); bindFila(n); upd(); };
+  function bindFila(n){ const el = $(`#p${n}`);
+    el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { flushTo(n); if(S.resp[n] === b.dataset.o) delete S.resp[n]; else elegir(n, b.dataset.o); save(); redo(n); });
+    el.querySelector('[data-pd]').onclick = () => { S.dud[n] = !S.dud[n]; save(); redo(n); };
+    el.querySelector('[data-pf]').onclick = () => { if(S.raro[n] !== undefined){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; save(); redo(n); };
+    el.querySelector('[data-x]').onclick = () => { if(pleg){ const prev = S.abierta; S.abierta = prev === n ? null : n; save(); if(prev && prev !== n) redo(prev); redo(n); }
+      else if(ancho){ const c = $(`#c${n}`); if(c) c.scrollIntoView({behavior:'smooth', block:'start'}); } };
+    el.querySelectorAll('[data-rc]').forEach(g => g.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { S.raro[n] = +b.dataset.r; save(); g.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x===b)); }));
+    el.querySelectorAll('[data-rt]').forEach(inp => inp.oninput = e => { S.raroTxt[n] = e.target.value; save(); });
+  }
+  T.preguntas.forEach(q => bindFila(q.n));
+  $('#end').onclick = () => confirmar(() => flushTo(null));
+  reloj(l => { const c = $('#clk'); if(c){ c.textContent = mmss(l); c.classList.toggle('low', l<60); } });
+}
+function testD(){ plantilla(); }
+function testE(){ plantilla(); }
+function printView(){
+  document.title = `${T.titulo} · cuadernillo`;
+  $('#app').innerHTML = `<div class="print"><p class="noprint row"><button class="primary" id="imp">Imprimir o guardar en PDF</button></p>
+  <h1>${esc(T.titulo)}</h1><p class="mute small">${N} preguntas · ${mmss(LIMIT)} minutos · cada fallo resta medio acierto. Marca tus respuestas en la plantilla de Cunda.</p>
+  ${T.aviso ? `<p class="small"><b>${esc(T.aviso)}</b></p>` : ''}${cuadHTML()}</div>`;
+  $('#imp').onclick = () => print();
+}
+
+function confirmar(flush){
+  flush(); const bl = N - Object.keys(S.resp).length;
+  const box = document.createElement('div'); box.className = 'box fade';
+  box.innerHTML = `<p><b>¿Entregar?</b> ${bl ? `Te quedan ${bl} en blanco.` : 'Has contestado todas.'} Después no podrás cambiar nada.</p><div class="row"><button id="no">Seguir</button><button class="primary" id="si">Entregar</button></div>`;
+  $('#app').prepend(box); scrollTo(0,0);
+  $('#no').onclick = () => { if(V === 'c2' && S.vista !== 'todas' && S.pasada === 2 && !colaC().length){ S.pasada = 1; S.cur = 0; save(); } render(); };
+  $('#si').onclick = entregar;
+}
+function entregar(){
+  clearInterval(tick); tick = null;
+  S.fin = Date.now(); const r = nota();
+  ev('simulacro_entregado', {nota: +r.n.toFixed(2), aciertos: r.a, errores: r.e, blancos: r.b, segundos: Math.round(S.gastado), agotado: !!S.agotado,
+    detalle: T.preguntas.map(p => ({n: p.n, tema: p.tema, resp: S.resp[p.n] || null, acierto: S.resp[p.n] ? S.resp[p.n] === K[p.n] : null,
+      seg: Math.round(S.seg[p.n] || 0), dudo: !!S.dud[p.n], cambios: S.cambios[p.n] || 0, luego: !!(S.dej && S.dej[p.n]),
+      raro: S.raro[p.n] === undefined ? null : (S.raro[p.n] === null ? 'sin motivo' : RARO[S.raro[p.n]]), raro_txt: S.raroTxt[p.n] || null,
+      casi_imposible: p.ci || null}))});
+  go('fin');
+}
+
+function fin(){
+  const r = nota(), F = T.preguntas.filter(p => S.resp[p.n] && S.resp[p.n] !== K[p.n]);
+  const lista = S.ver === 'todas' ? T.preguntas : F;
+  $('#app').innerHTML = `<div class="fade"><p class="mute">Tu nota</p><p class="big">${r.n.toFixed(2).replace('.',',')}</p>
+  <p class="mute">${r.a} aciertos · ${r.e} fallos · ${r.b} en blanco${S.agotado?' · se acabó el tiempo':''}</p>
+  <p class="small mute" id="env">${PH_ON ? (cola.length ? 'Enviando resultados…' : 'Resultados enviados. No tienes que hacer nada más.') : 'Envío automático desactivado en este prototipo (falta la clave de PostHog).'}</p>
+  <div class="seg" role="tablist"><button class="${S.ver!=='todas'?'on':''}" data-v="fallos">Fallos (${F.length})</button><button class="${S.ver==='todas'?'on':''}" data-v="todas">Todas (${N})</button></div>
+  ${lista.length ? lista.map(card).join('') : '<p class="box">Ningún fallo. Mira «Todas» para repasar las citas.</p>'}
+  ${FIJO ? '' : `<p class="aviso">Prototipo: para probar otra variante, usa la barra de arriba. <button id="rst" style="min-height:36px;padding:2px 10px;font-size:14px">Repetir esta variante</button></p>`}</div>`;
+  $$('[data-v]').forEach(b => b.onclick = () => { S.ver = b.dataset.v; save(); fin(); });
+  $$('.chips[data-m]').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const n = +g.dataset.m; S.mot[n] = +b.dataset.v; save();
+    g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b));
+    ev('simulacro_motivo', {n, motivo: MOT[S.mot[n]], tema: Q(n).tema}); }));
+  const rst = $('#rst'); if(rst) rst.onclick = () => { try{ localStorage.removeItem(SKEY); }catch(e){} location.reload(); };
+  if(PH_ON && cola.length) setTimeout(() => { const e = $('#env'); if(e && !cola.length) e.textContent = 'Resultados enviados. No tienes que hacer nada más.'; }, 4000);
+}
+function card(p){
+  const n = p.n, mi = S.resp[n], ok = mi === K[n];
+  const est = !mi ? '<span class="tag">en blanco</span>' : ok ? '<span class="tag ok">acierto</span>' : '<span class="tag bad">fallo</span>';
+  return `<div class="card"><p class="qn">Pregunta ${n} · tema ${esc(p.tema)} ${est}</p>
+  ${p.ci ? `<div class="ci">Casi nadie la acierta en el oficial: no la repases antes que lo frecuente.</div>` : ''}
+  <p class="qt">${esc(p.q)}</p>
+  ${p.o.map((o,j)=>{ const l=L[j]; const c = l===K[n] ? 'k' : (l===mi ? 'x' : ''); return `<p class="ans-l ${c}">${l}) ${esc(o)}${l===K[n]?' ✓':''}</p>`; }).join('')}
+  <div class="cita"><span class="src">${esc(p.norma)} · ${esc(p.art)}</span>«${esc(p.cita)}»</div>
+  ${p.expl ? `<p class="small mute">${esc(p.expl)}</p>` : ''}
+  ${mi && !ok ? `<div class="chips" data-m="${n}">${MOT.map((d,j)=>`<button class="${S.mot[n]===j?'on':''}" data-v="${j}">${d}</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+render(); enviar();
+}
+</script>
+</body>
+</html>
