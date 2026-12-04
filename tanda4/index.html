@@ -138,7 +138,7 @@ const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').sl
 const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (U || 'anon');
 const QKEY = 'cunda-cola-' + (U || 'anon');
 let S = load(SKEY) || {vista:'tarjeta', fase:'inicio', u:U, resp:{}, dud:{}, raro:{}, raroTxt:{}, seg:{}, cambios:{}, mot:{}, luego:{}, pasada:1, cur:0, ini:null, fin:null, gastado:0, ver: T.seguridad ? 'todas' : 'fallos', segu:{}};
-S.segu = S.segu || {}; S.luego = S.luego || {}; S.pasada = S.pasada || 1;
+S.segu = S.segu || {}; S.coment = S.coment || {}; S.luego = S.luego || {}; S.pasada = S.pasada || 1;
 let tick = null, lastT = null, onKey = null;
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -420,6 +420,9 @@ function fin(){
     const n = +g.dataset.s; S.segu[n] = +b.dataset.v; save();
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b));
     ev('tanda_seguridad', {n, valor: SEGU[S.segu[n]], acierto: S.resp[n] ? S.resp[n] === K[n] : null}); }));
+  $$('[data-cm]').forEach(t => { const n = +t.dataset.cm;
+    t.oninput = () => { S.coment[n] = t.value; save(); };   // sin redibujar: no rompe el dictado
+    t.onchange = () => { const v = t.value.trim(); if(!v) return; ev('pregunta_comentario', {n, texto: v, tema: Q(n).tema, acierto: S.resp[n] ? S.resp[n] === K[n] : null}); }; });
   const rst = $('#rst'); if(rst) rst.onclick = () => { try{ localStorage.removeItem(SKEY); }catch(e){} location.reload(); };
   if(PH_ON && cola.length) setTimeout(() => { const e = $('#env'); if(e && !cola.length) e.textContent = 'Resultados enviados. No tienes que hacer nada más.'; }, 4000);
 }
@@ -433,6 +436,7 @@ function card(p){
   <div class="cita"><span class="src">${esc(p.norma)} · ${esc(p.art)}</span>«${esc(p.cita)}»</div>
   ${p.expl ? `<p class="small mute">${esc(p.expl)}</p>` : ''}
   ${T.seguridad ? `<p class="small mute" style="margin:10px 0 0">¿Cómo la contestaste?</p><div class="chips two" data-s="${n}">${SEGU.map((d,j)=>`<button class="${S.segu[n]===j?'on':''}" data-v="${j}">${d}</button>`).join('')}</div>` : ''}
+  <textarea data-cm="${n}" rows="2" maxlength="500" placeholder="Tu comentario sobre esta pregunta (opcional): qué te pareció, por qué dudaste, si algo está mal…" style="font:16px Onest,sans-serif;width:100%;margin-top:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical">${esc(S.coment[n])}</textarea>
   ${mi && !ok ? `<div class="chips" data-m="${n}">${MOT.map((d,j)=>`<button class="${S.mot[n]===j?'on':''}" data-v="${j}">${d}</button>`).join('')}</div>` : ''}
   </div>`;
 }
