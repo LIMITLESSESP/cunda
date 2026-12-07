@@ -259,12 +259,13 @@ function testB(){
   reloj(l => { const c = $('#clk'); if(c){ c.textContent = mmss(l); c.classList.toggle('low', l<60); }
     const t = $('#tl'); if(t){ t.firstChild.style.width = (100*Math.max(0,l)/LIMIT) + '%'; t.classList.toggle('low', l<60); } });
 }
-function sxUI(n){ if(!T.seg_examen || !S.resp[n]) return '';
+function sxUI(n){ if(!T.seg_examen) return '';
   const av = S.avisoSeg === n && S.sx[n] == null;
-  return `<p class="small ${av?'':'mute'}" style="margin:4px 0 6px;${av?'color:var(--brasa);font-weight:600':''}">${av?'Marca cómo de segura antes de seguir:':'¿Cómo de segura?'}</p><div class="chips" style="margin-bottom:10px">${SEGX.map((d,j)=>`<button class="${S.sx[n]===j?'on':''}" data-sx="${j}">${d}</button>`).join('')}</div>`; }
+  return `<p class="small ${av?'':'mute'}" style="margin:4px 0 6px;${av?'color:var(--brasa);font-weight:600':''}">${av?'Marca cómo de segura antes de seguir:':'¿Cómo de segura? (opcional; mejor antes de contestar)'}</p><div class="chips" style="margin-bottom:10px">${SEGX.map((d,j)=>`<button class="${S.sx[n]===j?'on':''}" data-sx="${j}">${d}</button>`).join('')}</div>`; }
 // seguridad obligatoria (Alfa, 7-dic; fallo 1 de Antigravity): no se avanza ni se entrega con una contestada sin seguridad
-const sinSeg = () => (T.seg_examen && V === 'c2') ? T.preguntas.filter(p => S.resp[p.n] && S.sx[p.n] == null).map(p => p.n) : [];
-const faltaAqui = n => T.seg_examen && V === 'c2' && S.resp[n] && S.sx[n] == null;
+// [J, 7-dic 15:35] NO obligatoria: quien quiere ir rápido no debe pararse. Se deja la maquinaria apagada.
+const sinSeg = () => [];
+const faltaAqui = n => false;
 function avisoSeg(n){ S.avisoSeg = n; save(); render(); scrollTo(0,0); }
 function hq(q){ const n = q.n, raro = S.raro[n] !== undefined;
   return `<div class="hq" id="h${n}"><p class="qn">${n}.</p><p class="qt">${esc(q.q)}</p>
@@ -291,7 +292,7 @@ function testC(){
   <div class="row"><button class="tog ${S.dud[n]?'on':''}" id="dud">Dudo</button><button class="flag ${raro?'on':''}" id="fl">⚑ Algo raro</button></div>
   ${raroUI(n)}</div>
   <div class="row"><button id="prev" ${pos===0?'disabled':''}>←</button><button id="luego" style="flex:2">${S.luego[n]?'Quitar de «Luego»':'Luego ↷'}</button><button class="primary" id="next" style="flex:2">${pos===lista.length-1?(S.pasada===1?'Ir al repaso':'Entregar'):'Siguiente →'}</button></div>
-  <p class="hint">${S.pasada===1?(T.seg_examen?'Contesta y marca cómo de segura: pasa sola a la siguiente. ':'Al contestar pasa sola a la siguiente. ')+'Si dudas, pulsa «Dudo» antes. Desliza a la izquierda para dejarla para luego.':'Solo ves las que dejaste para luego, las dudosas y las que están en blanco.'}</p>
+  <p class="hint">${S.pasada===1?'Al contestar pasa sola a la siguiente. '+'Si dudas, pulsa «Dudo» antes. Desliza a la izquierda para dejarla para luego.':'Solo ves las que dejaste para luego, las dudosas y las que están en blanco.'}</p>
   <div class="pdots">${T.preguntas.map(p=>`<i class="${p.n===n?'c':S.luego[p.n]?'l':S.resp[p.n]?'a':''}"></i>`).join('')}</div>
   <p class="small mute" style="margin-top:10px">${pend} para luego o en blanco · <button id="end" style="min-height:36px;padding:2px 10px;font-size:14px">Entregar ya</button></p>`;
   lastT = lastT || Date.now();
@@ -303,10 +304,9 @@ function testC(){
   const anim = () => { const c = $('#card'); if(c && !matchMedia('(prefers-reduced-motion: reduce)').matches){ c.classList.add('out'); setTimeout(render, 160); } else render(); scrollTo(0,0); };
   $$('.opt').forEach(b => b.onclick = () => { elegir(n, b.dataset.o); if(S.luego[n]) delete S.luego[n]; flush();
     $$('.opt').forEach(x => x.classList.toggle('on', x===b));
-    if(T.seg_examen && S.sx[n] == null){ save(); render(); return; }   // primero marca la seguridad; luego avanza
     setTimeout(() => { if(!S.dud[n]) avanzar(); else render(); }, 220); });
-  $$('[data-sx]').forEach(b => b.onclick = () => { S.sx[n] = +b.dataset.sx; flush(); save();
-    $$('[data-sx]').forEach(x => x.classList.toggle('on', x===b)); setTimeout(() => { if(!S.dud[n]) avanzar(); else render(); }, 180); });
+  $$('[data-sx]').forEach(b => b.onclick = () => { S.sx[n] = S.sx[n] === +b.dataset.sx ? null : +b.dataset.sx; flush(); save();
+    $$('[data-sx]').forEach(x => x.classList.toggle('on', S.sx[n] === +x.dataset.sx)); });   // solo marca; no avanza ni frena
   $('#dud').onclick = () => { S.dud[n] = !S.dud[n]; flush(); render(); };
   $('#fl').onclick = () => { if(raro){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; flush(); render(); };
   bindRaro();
@@ -409,6 +409,7 @@ function fin(){
   <p class="small mute" id="env">${PH_ON ? (cola.length ? 'Enviando resultados…' : 'Resultados enviados. No tienes que hacer nada más.') : 'Envío automático desactivado en este prototipo (falta la clave de PostHog).'}</p>
   <div class="seg" role="tablist"><button class="${S.ver!=='todas'?'on':''}" data-v="fallos">Fallos (${F.length})</button><button class="${S.ver==='todas'?'on':''}" data-v="todas">Todas (${N})</button></div>
   ${lista.length ? lista.map(card).join('') : '<p class="box">Ningún fallo. Mira «Todas» para repasar las citas.</p>'}
+  ${U ? `<div class="row" style="margin-top:18px"><a href="../../estudio/?u=${encodeURIComponent(U)}" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:600;background:var(--ink);color:var(--bg)">Ir a estudiar</a></div>` : ''}
   ${FIJO ? '' : `<p class="aviso">Prototipo: para probar otra variante, usa la barra de arriba. <button id="rst" style="min-height:36px;padding:2px 10px;font-size:14px">Repetir esta variante</button></p>`}</div>`;
   $$('[data-v]').forEach(b => b.onclick = () => { S.ver = b.dataset.v; save(); fin(); });
   $$('.chips[data-m]').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
