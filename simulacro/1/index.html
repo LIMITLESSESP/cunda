@@ -198,7 +198,8 @@ function raroUI(n){ const raro = S.raro[n] !== undefined; if(!raro) return '';
     <input style="margin-top:8px" data-rt="${n}" maxlength="140" placeholder="Algo más (opcional)" value="${esc(S.raroTxt[n])}">`; }
 
 function vistaUI(){ if(V!=='c2') return ''; return `<div class="seg" style="margin:0 0 8px"><button data-vt="tarjeta" class="${S.vista!=='todas'?'on':''}">Tarjeta</button><button data-vt="todas" class="${S.vista==='todas'?'on':''}">Ver todas</button></div>`; }
-function bindVista(){ $$('[data-vt]').forEach(b => b.onclick = () => { if(S.vista === b.dataset.vt) return; flushTo(null); S.vista = b.dataset.vt; ev('simulacro_vista', {vista: S.vista}); save(); render(); scrollTo(0,0); }); }
+function bindVista(){ $$('[data-vt]').forEach(b => b.onclick = () => { if(S.vista === b.dataset.vt) return; flushTo(null);
+  if(S.vista !== 'todas' && V === 'c2' && S.cur != null && S.cur >= 0 && T.preguntas[S.cur] && faltaAqui(T.preguntas[S.cur].n)) return avisoSeg(T.preguntas[S.cur].n); S.vista = b.dataset.vt; ev('simulacro_vista', {vista: S.vista}); save(); render(); scrollTo(0,0); }); }
 function inicio(){
   const como = {c2:'Primera pasada: contesta las que sepas y deja para «Luego» las demás (o desliza a la izquierda). Después repasas solo las que dejaste y las que dudaste. Con «Ver todas» ves el examen entero seguido, como el cuadernillo, y vuelves cuando quieras.',
     d:'Como el oficial: lee el cuadernillo en papel (o en otra pantalla) y marca aquí, en la plantilla, solo la letra de cada pregunta. Descarga o imprime el cuadernillo antes de empezar.',
@@ -253,13 +254,18 @@ function testB(){
     bindRaro();
   }
   T.preguntas.forEach(q => bindQ(q.n));
-  $('#sig').onclick = () => { const q = T.preguntas.find(p => !S.resp[p.n]); if(q) $(`#h${q.n}`).scrollIntoView({behavior:'smooth', block:'start'}); else confirmar(() => flushTo(null)); };
+  $('#sig').onclick = () => { const q = T.preguntas.find(p => !S.resp[p.n] || faltaAqui(p.n)); if(q) $(`#h${q.n}`).scrollIntoView({behavior:'smooth', block:'start'}); else confirmar(() => flushTo(null)); };
   $('#end').onclick = () => confirmar(() => flushTo(null));
   reloj(l => { const c = $('#clk'); if(c){ c.textContent = mmss(l); c.classList.toggle('low', l<60); }
     const t = $('#tl'); if(t){ t.firstChild.style.width = (100*Math.max(0,l)/LIMIT) + '%'; t.classList.toggle('low', l<60); } });
 }
 function sxUI(n){ if(!T.seg_examen || !S.resp[n]) return '';
-  return `<p class="small mute" style="margin:4px 0 6px">¿Cómo de segura?</p><div class="chips" style="margin-bottom:10px">${SEGX.map((d,j)=>`<button class="${S.sx[n]===j?'on':''}" data-sx="${j}">${d}</button>`).join('')}</div>`; }
+  const av = S.avisoSeg === n && S.sx[n] == null;
+  return `<p class="small ${av?'':'mute'}" style="margin:4px 0 6px;${av?'color:var(--brasa);font-weight:600':''}">${av?'Marca cómo de segura antes de seguir:':'¿Cómo de segura?'}</p><div class="chips" style="margin-bottom:10px">${SEGX.map((d,j)=>`<button class="${S.sx[n]===j?'on':''}" data-sx="${j}">${d}</button>`).join('')}</div>`; }
+// seguridad obligatoria (Alfa, 7-dic; fallo 1 de Antigravity): no se avanza ni se entrega con una contestada sin seguridad
+const sinSeg = () => (T.seg_examen && V === 'c2') ? T.preguntas.filter(p => S.resp[p.n] && S.sx[p.n] == null).map(p => p.n) : [];
+const faltaAqui = n => T.seg_examen && V === 'c2' && S.resp[n] && S.sx[n] == null;
+function avisoSeg(n){ S.avisoSeg = n; save(); render(); scrollTo(0,0); }
 function hq(q){ const n = q.n, raro = S.raro[n] !== undefined;
   return `<div class="hq" id="h${n}"><p class="qn">${n}.</p><p class="qt">${esc(q.q)}</p>
   ${q.o.map((o,j)=>`<button class="hopt ${S.resp[n]===L[j]?'on':''}" data-o="${L[j]}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}
@@ -290,7 +296,7 @@ function testC(){
   <p class="small mute" style="margin-top:10px">${pend} para luego o en blanco · <button id="end" style="min-height:36px;padding:2px 10px;font-size:14px">Entregar ya</button></p>`;
   lastT = lastT || Date.now();
   const flush = () => flushTo(n);
-  const avanzar = () => { flush();
+  const avanzar = () => { flush(); if(faltaAqui(n)) return avisoSeg(n);
     if(pos < lista.length-1){ S.cur = lista[pos+1]; save(); anim(); }
     else if(S.pasada === 1){ S.pasada = 2; S.cur = -1; save(); ev('simulacro_pasada2', {pendientes: colaC().length, segundos: Math.round(S.gastado)}); render(); scrollTo(0,0); }
     else confirmar(flush); };
@@ -304,15 +310,15 @@ function testC(){
   $('#dud').onclick = () => { S.dud[n] = !S.dud[n]; flush(); render(); };
   $('#fl').onclick = () => { if(raro){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; flush(); render(); };
   bindRaro();
-  $('#luego').onclick = () => { if(S.luego[n]) { delete S.luego[n]; flush(); render(); } else { S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } };
-  $('#prev').onclick = () => { flush(); S.cur = lista[pos-1]; save(); render(); };
+  $('#luego').onclick = () => { if(faltaAqui(n)) return avisoSeg(n); if(S.luego[n]) { delete S.luego[n]; flush(); render(); } else { S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } };
+  $('#prev').onclick = () => { flush(); if(faltaAqui(n)) return avisoSeg(n); S.cur = lista[pos-1]; save(); render(); };
   $('#next').onclick = avanzar;
   $('#end').onclick = () => confirmar(flush);
   // gesto: deslizar a la izquierda = Luego
   let x0 = null, y0 = null; const card = $('#card');
   card.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
   card.addEventListener('touchend', e => { if(x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
-    if(dx < -70 && Math.abs(dy) < 50 && S.pasada === 1){ S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } }, {passive:true});
+    if(dx < -70 && Math.abs(dy) < 50 && S.pasada === 1){ if(faltaAqui(n)) return avisoSeg(n); S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } }, {passive:true});
   // ritmo, no reloj: cuántas preguntas por delante o por detrás del ritmo del oficial (30 s cada una)
   const pinta = l => { const r = $('#rit'); if(!r) return; const hechas = T.preguntas.filter(p => S.resp[p.n] || S.luego[p.n]).length;
     const esperado = Math.floor((LIMIT - l)/30), d = hechas - esperado;
@@ -370,7 +376,14 @@ function printView(){
 }
 
 function confirmar(flush){
-  flush(); const bl = N - Object.keys(S.resp).length;
+  flush(); const fs = sinSeg();
+  if(fs.length){ const box = document.createElement('div'); box.className = 'box fade';
+    box.innerHTML = `<p><b>Te falta marcar cómo de segura</b> en ${fs.length === 1 ? 'la pregunta' : 'las preguntas'} ${fs.join(', ')}. Márcala${fs.length===1?'':'s'} para poder entregar.</p><div class="row"><button class="primary" id="ir">Ir a la ${fs[0]}</button></div>`;
+    $('#app').prepend(box); scrollTo(0,0);
+    $('#ir').onclick = () => { S.avisoSeg = fs[0]; if(S.vista === 'todas'){ save(); render(); const h = $(`#h${fs[0]}`); if(h) h.scrollIntoView({block:'start'}); }
+      else { const k = T.preguntas.findIndex(p => p.n === fs[0]); if(S.pasada === 2 && !colaC().includes(k)) S.pasada = 1; S.cur = k; save(); render(); scrollTo(0,0); } };
+    return; }
+  const bl = N - Object.keys(S.resp).length;
   const box = document.createElement('div'); box.className = 'box fade';
   box.innerHTML = `<p><b>¿Entregar?</b> ${bl ? `Te quedan ${bl} en blanco.` : 'Has contestado todas.'} Después no podrás cambiar nada.</p><div class="row"><button id="no">Seguir</button><button class="primary" id="si">Entregar</button></div>`;
   $('#app').prepend(box); scrollTo(0,0);

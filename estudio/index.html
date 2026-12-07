@@ -5221,6 +5221,11 @@ const PRUEBA = QS.get('prueba') === '1';                        // modo prueba d
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const F = FSRS, sched = F.fsrs(F.generatorParameters({request_retention: 0.9, enable_fuzz: true}));
+// Fallo 2 de Antigravity (7-dic): una tarjeta NUEVA que el opositor recuerda antes de ver la respuesta («La sabía» o «Fácil»)
+// sale ya a días (estabilidad inicial de FSRS: ~2 días con «La sabía», ~8 con «Fácil»), sin el paso de 10 min de Anki.
+// «No la sabía» y «Me costó» siguen con los pasos cortos (1 y 10 min) para aprenderla en la sesión.
+const schedNuevaSabida = F.fsrs(F.generatorParameters({request_retention: 0.9, enable_fuzz: true, learning_steps: []}));
+const PLANIFICADOR = 'fsrs6-r090-nueva-sabida-sin-pasos';
 const SKEY = 'cunda-estudio-' + (PRUEBA ? 'prueba-' : '') + U, QKEY = 'cunda-cola-estudio-' + U;
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -5324,11 +5329,28 @@ function pintarTarjeta(){
   $('#ver').onclick = mostrar;
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim();
+// Comprobación escrita (fallo 3 de Antigravity, 7-dic): ya no basta con una letra ni con un trozo cualquiera.
+// Cuenta las palabras con contenido de la respuesta que aparecen en lo escrito (tolera tildes, plurales,
+// una errata por palabra y números en cifra o en letra). Coincide si están todas cuando son 1-2 palabras,
+// o al menos 2 de cada 3 cuando son más; y lo escrito no puede ser una ristra que lo meta todo.
+const VACIAS = new Set('de del la el los las lo un una unos unas y e o u a al en por con sin que se su sus para como es son le les'.split(' '));
+const NUMS = {uno:1,una:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,mil:1000,
+  primero:1,primera:1,segundo:2,segunda:2,tercero:3,tercera:3,cuarto:4,cuarta:4,quinto:5,quinta:5,sexto:6,sexta:6};
+const raiz = w => NUMS[w] != null ? String(NUMS[w]) : (w.length > 4 ? w.replace(/(es|s)$/, '') : w);
+const lev = (a, b) => { const m = a.length, n = b.length; let d = Array.from({length: n + 1}, (_, j) => j);
+  for(let i = 1; i <= m; i++){ let prev = d[0]; d[0] = i; for(let j = 1; j <= n; j++){ const t = d[j]; d[j] = Math.min(d[j] + 1, d[j-1] + 1, prev + (a[i-1] === b[j-1] ? 0 : 1)); prev = t; } } return d[n]; };
+const igual = (a, b) => a === b || (!/^\d+$/.test(a) && !/^\d+$/.test(b) && Math.min(a.length, b.length) >= 4 && lev(a, b) <= (Math.max(a.length, b.length) >= 8 ? 2 : 1));
+const palabras = s => { const w = norm(s).split(' ').filter(Boolean).map(raiz); const c = w.filter(x => !VACIAS.has(x)); return c.length ? c : w; };
+function cotejo(escrita, respuesta){
+  const E = palabras(escrita), R = palabras(respuesta);
+  if(!E.length || !R.length) return {ok: false, pct: 0};
+  const hits = R.filter(r => E.some(e => igual(e, r))).length, pct = Math.round(100 * hits / R.length) / 100;
+  const ok = (R.length <= 2 ? hits === R.length : pct >= 0.66) && E.length <= 2 * R.length + 4;
+  return {ok, pct}; }
 function mostrar(){
   const a = ses.actual, t = POR_ID[a.id]; if(a.tMostrar) return;
   a.tMostrar = Date.now(); if(a.comprobar) a.escrita = ($('#esc') || {}).value || '';
-  const coincide = a.comprobar ? (norm(a.escrita) && (norm(t.respuesta).includes(norm(a.escrita)) || norm(a.escrita).includes(norm(t.respuesta)))) : null;
-  a.coincide = coincide;
+  if(a.comprobar){ const c = cotejo(a.escrita, t.respuesta); a.coincide = c.ok; a.coincidePct = c.pct; } else a.coincide = null;
   app.innerHTML = barra() + `<p class="ctx">Tema ${esc(t.tema)} · ${esc(t.contexto || t.titulo_tema)}${t.art ? ' · ' + esc(t.art) : ''}</p>
   <p class="fr">${frente(t)}</p>
   <p class="resp">${esc(t.respuesta)}</p>
@@ -5346,20 +5368,20 @@ function calificar(r){
   const a = ses.actual, t = POR_ID[a.id], ahora = new Date();
   const antes = carta(a.id) || F.createEmptyCard(ahora);
   const rPrev = S.tarjetas[a.id] ? sched.retrievability(antes, ahora, false) : null;
-  const res = sched.next(antes, ahora, r);
+  const res = (antes.state === 0 && r >= 3 ? schedNuevaSabida : sched).next(antes, ahora, r);
   const diasDesde = S.ult[a.id] ? (ahora - new Date(S.ult[a.id])) / 86400000 : null;
   guardaCarta(a.id, res.card); S.vistas[a.id] = (S.vistas[a.id] || 0) + 1; S.ult[a.id] = ahora.toISOString();
   nuevoDia(); if(a.nueva){ S.dia.nuevas++; } if(!S.dia.filas.includes(t.fila_id)) S.dia.filas.push(t.fila_id); save();
   ses.hechas++; ses.pos++; if(r >= 3) ses.sabia++;
   ev('repaso', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema, capa: t.capa, nueva: a.nueva, nota: r,
     seg_hasta_ver: Math.round((a.tMostrar - a.t0) / 100) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
-    comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide,
+    comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null,
     hora_local: ahora.toLocaleTimeString('es-ES', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit'}),
     dia_semana: ahora.toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid', weekday: 'short'}),
     minuto_sesion: Math.round((ahora - ses.ini) / 6000) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
     dias_desde_ultima: diasDesde === null ? null : Math.round(diasDesde * 100) / 100,
     estabilidad_antes: a.nueva ? null : antes.stability, dificultad_antes: a.nueva ? null : antes.difficulty, recuerdo_previsto: rPrev,
-    estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', sesion: S.sesiones});
+    estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, sesion: S.sesiones});
   siguiente();
 }
 function terminar(motivo){
