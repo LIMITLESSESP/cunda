@@ -83,6 +83,23 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 .ritmo{font-size:14px;color:var(--mute)}
 .pdots{display:flex;gap:3px;margin:10px 0 0}.pdots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.pdots i.a{background:var(--mute)}.pdots i.l{background:var(--brasa);opacity:.55}.pdots i.c{background:var(--ink)}
 .hint{font-size:13px;color:var(--mute);text-align:center;margin-top:10px}
+/* --- Respuesta con la seguridad dentro (un solo toque; decisión de Jorge, 11-dic) --- */
+.op{border:1.5px solid var(--line);border-radius:12px;background:var(--bg);margin:0 0 10px;overflow:hidden}
+.op .ot{display:flex;gap:12px;align-items:center;padding:12px 14px 10px;font-weight:500;line-height:1.4;cursor:pointer}
+.op .ot b{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.op .oz{display:flex;border-top:1px solid var(--line)}
+.op .oz button{flex:1 1 0;min-height:46px;border:0;border-radius:0;background:none;font-weight:600;font-size:15px;color:var(--mute)}
+.op .oz button+button{border-left:1px solid var(--line)}
+.op.on{border-color:var(--sel);border-width:2.5px}.op.on .ot{font-weight:600}
+.op.on .ot b{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.op .oz button.on{background:var(--sel);color:var(--selink)}
+.op .oz button.du.on{background:var(--brasa);color:#fff}
+.hq .op .ot{padding:10px 12px 8px;font-size:16px}.hq .op .oz button{min-height:42px}
+@media(prefers-reduced-motion:no-preference){.op.pulse .oz button{animation:pz .5s ease 2}@keyframes pz{50%{background:var(--panel);color:var(--ink)}}}
+.prow .pb2{flex:1 1 0;display:flex;flex-direction:column;gap:3px}
+.prow .pb2 button{min-height:34px;font-size:15px;font-weight:700;width:100%}
+.prow .pb2 button.on{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.prow .pb2 button.du{font-weight:500;color:var(--mute)}.prow .pb2 button.du.on{background:var(--brasa);color:#fff;border-color:var(--brasa)}
 /* --- D y E · plantilla de respuestas (como la hoja del oficial) --- */
 .plant{border-top:1px solid var(--line)}
 .prow{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -126,7 +143,7 @@ const L = 'abc';
 const RARO = ['Confusa','Dos valen','Clave discutible','Fuera de temario'];
 const MOT = ['No lo sabía','Lo leí mal','Dudé entre dos'];
 const SEGU = ['La sabía','Dudaba','A suerte','La recuerdo'];
-const SEGX = ['Segura','Descarto una','A ciegas'];   // seguridad marcada DURANTE el examen si el JSON trae "seg_examen": true (Alfa, 7-dic)   // solo si el JSON trae "seguridad": true (tandas de prueba)
+const SEGX = ['Segura','Dudo'];   // seguridad del examen, SIEMPRE y en el mismo toque que la respuesta [J, 11-dic: metodos-1-ano-1-mes.md, decisión d]. Antes: 3 niveles opcionales si el JSON traía "seg_examen"
 const QS = new URLSearchParams(location.search);
 const MODO = 'c2'.startsWith('__') ? '' : 'c2';   // variante fijada por el generador (--modo c2|d)
 const PROTO = new URLSearchParams(location.search).has('proto');   // ?proto=1: selector de variantes para pruebas
@@ -139,7 +156,8 @@ const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').sl
 const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (U || 'anon');
 const QKEY = 'cunda-cola-' + (U || 'anon');
 let S = load(SKEY) || {vista:'tarjeta', fase:'inicio', u:U, resp:{}, dud:{}, raro:{}, raroTxt:{}, seg:{}, cambios:{}, mot:{}, luego:{}, pasada:1, cur:0, ini:null, fin:null, gastado:0, ver: T.seguridad ? 'todas' : 'fallos', segu:{}};
-S.segu = S.segu || {}; S.sx = S.sx || {}; S.coment = S.coment || {}; S.luego = S.luego || {}; S.pasada = S.pasada || 1;
+S.segu = S.segu || {}; S.sx = S.sx || {}; for(const k in S.sx){ if(S.sx[k] === 2) S.sx[k] = 1; }   // estado guardado con los 3 niveles viejos: «A ciegas» pasa a «Dudo»
+ S.coment = S.coment || {}; S.luego = S.luego || {}; S.pasada = S.pasada || 1;
 let tick = null, lastT = null, onKey = null;
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -202,7 +220,7 @@ function bindVista(){ $$('[data-vt]').forEach(b => b.onclick = () => { if(S.vist
   if(S.vista !== 'todas' && V === 'c2' && S.cur != null && S.cur >= 0 && T.preguntas[S.cur] && faltaAqui(T.preguntas[S.cur].n)) return avisoSeg(T.preguntas[S.cur].n); S.vista = b.dataset.vt; ev('simulacro_vista', {vista: S.vista}); save(); render(); scrollTo(0,0); }); }
 function inicio(){
   const como = {c2:'Primera pasada: contesta las que sepas y deja para «Luego» las demás (o desliza a la izquierda). Después repasas solo las que dejaste y las que dudaste. Con «Ver todas» ves el examen entero seguido, como el cuadernillo, y vuelves cuando quieras.',
-    d:'Como el oficial: lee el cuadernillo en papel (o en otra pantalla) y marca aquí, en la plantilla, solo la letra de cada pregunta. Descarga o imprime el cuadernillo antes de empezar.',
+    d:'Como el oficial: lee el cuadernillo en papel (o en otra pantalla) y marca aquí, en la plantilla, la letra de cada pregunta (✓ si estás segura, ? si dudas). Descarga o imprime el cuadernillo antes de empezar.',
     e:'Como el oficial, en una pantalla grande: el cuadernillo a la izquierda y la plantilla a la derecha. En el móvil, toca el número para ver el enunciado.'}[V];
   $('#app').innerHTML = `<div class="fade">
   <p class="mute small">Cunda · ${esc(T.modalidad)}</p>
@@ -214,7 +232,8 @@ function inicio(){
     <li><b>${mmss(LIMIT)} minutos</b>, de una vez y sin consultar.</li>
     <li>Cada fallo resta medio acierto; en blanco no resta.</li>
     <li>${como}</li>
-    <li>«Dudo» si contestas dudando. «⚑ Algo raro» si la pregunta te parece mal hecha (opcional).</li>
+    <li>Contestas con un solo toque dentro de la respuesta: <b>«Segura»</b> si la sabes, <b>«Dudo»</b> si no la tienes clara. Si no quieres contestar, déjala en blanco.</li>
+    <li>«⚑ Algo raro» si la pregunta te parece mal hecha (opcional).</li>
   </ul></div>
   ${S.u ? '' : `<label class="small mute" for="nom">Tu nombre</label><input id="nom" autocomplete="given-name">`}
   ${V==='d' ? `<a class="btn" style="width:100%;margin-bottom:12px" href="${location.pathname}?print=1" target="_blank" rel="noopener">Descargar cuadernillo (para imprimir o PDF)</a>` : ''}
@@ -234,6 +253,17 @@ function bindRaro(){
   $$('[data-rt]').forEach(inp => inp.oninput = e => { S.raroTxt[+inp.dataset.rt] = e.target.value; save(); });  // sin redibujar: no rompe el dictado
 }
 
+/* ---- Contestar = elegir respuesta y seguridad en un toque; tocar la misma zona otra vez la deja en blanco ---- */
+function opUI(n, j, o){ const l = L[j], on = S.resp[n] === l, z = on ? S.sx[n] : null;
+  return `<div class="op ${on?'on':''}" data-op="${l}"><div class="ot" data-ot="${l}"><b>${l}</b><span>${esc(o)}</span></div>
+  <div class="oz"><button class="${z===0?'on':''}" data-o="${l}" data-z="0" aria-label="${l}, segura">Segura</button><button class="du ${z===1?'on':''}" data-o="${l}" data-z="1" aria-label="${l}, dudo">Dudo</button></div></div>`; }
+function blanco(n){ delete S.resp[n]; delete S.sx[n]; delete S.dud[n]; }
+function marcar(n, l, z){   // true si queda contestada
+  if(S.resp[n] === l && S.sx[n] === z){ blanco(n); return false; }
+  if(S.resp[n] === l && S.sx[n] != null && S.sx[n] !== z){ S.cambiosSeg = S.cambiosSeg || {}; S.cambiosSeg[n] = (S.cambiosSeg[n]||0) + 1; }
+  elegir(n, l); S.sx[n] = z; S.dud[n] = z === 1; return true; }
+function pista(root){ root.querySelectorAll('[data-ot]').forEach(t => t.onclick = () => { const op = t.parentElement; op.classList.remove('pulse'); void op.offsetWidth; op.classList.add('pulse'); }); }   // tocar el texto no contesta: señala las dos zonas
+
 /* ================= B · Hoja: todo el examen seguido, como el papel ================= */
 function testB(){
   $('#app').innerHTML = `${vistaUI()}<div class="bar" style="flex-wrap:wrap"><span class="mute small" id="cnt"></span><span class="clock ${left()<60?'low':''}" id="clk">${mmss(left())}</span><div class="tline" style="flex-basis:100%" id="tl"><i></i></div></div>
@@ -245,11 +275,9 @@ function testB(){
   const rebind = n => { const el = $(`#h${n}`); el.outerHTML = hq(Q(n)); bindQ(n); upd(); };
   function bindQ(n){
     const el = $(`#h${n}`);
-    el.querySelectorAll('.hopt').forEach(b => b.onclick = () => {
-      flushTo(n); if(S.resp[n] === b.dataset.o){ delete S.resp[n]; } else elegir(n, b.dataset.o); save();
-      el.querySelectorAll('.hopt').forEach(x => x.classList.toggle('on', S.resp[n] === x.dataset.o)); if(T.seg_examen) rebind(n); else upd(); });
-    el.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { flushTo(n); S.sx[n] = +b.dataset.sx; save(); rebind(n); });
-    el.querySelector('[data-d]').onclick = e => { S.dud[n] = !S.dud[n]; save(); e.currentTarget.classList.toggle('on', !!S.dud[n]); upd(); };
+    el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { flushTo(n); marcar(n, b.dataset.o, +b.dataset.z); save(); rebind(n); });
+    pista(el);
+    el.querySelector('[data-cl]').onclick = () => { flushTo(n); blanco(n); save(); rebind(n); };
     el.querySelector('[data-f]').onclick = () => { if(S.raro[n] !== undefined){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; save(); rebind(n); };
     bindRaro();
   }
@@ -269,9 +297,8 @@ const faltaAqui = n => false;
 function avisoSeg(n){ S.avisoSeg = n; save(); render(); scrollTo(0,0); }
 function hq(q){ const n = q.n, raro = S.raro[n] !== undefined;
   return `<div class="hq" id="h${n}"><p class="qn">${n}.</p><p class="qt">${esc(q.q)}</p>
-  ${q.o.map((o,j)=>`<button class="hopt ${S.resp[n]===L[j]?'on':''}" data-o="${L[j]}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}
-  ${sxUI(n)}
-  <div class="hmini"><button class="tog ${S.dud[n]?'on':''}" data-d="${n}">Dudo</button><button class="flag ${raro?'on':''}" data-f="${n}">⚑ Algo raro</button></div>
+  ${q.o.map((o,j)=>opUI(n, j, o)).join('')}
+  <div class="hmini"><button data-cl="${n}" ${S.resp[n]?'':'disabled'}>Dejar en blanco</button><button class="flag ${raro?'on':''}" data-f="${n}">⚑ Algo raro</button></div>
   ${raroUI(n)}</div>`; }
 
 /* ================= C · Dos pasadas: tarjetas, «Luego» y repaso guiado ================= */
@@ -287,12 +314,11 @@ function testC(){
   $('#app').innerHTML = `${vistaUI()}<div class="bar"><span class="phase">${S.pasada===1?'1.ª pasada':'2.ª pasada · repaso'}</span><span class="ritmo" id="rit"></span></div>
   <p class="qn">${S.pasada===1?`Pregunta ${n} de ${N}`:`Repaso ${pos+1} de ${lista.length} · pregunta ${n}`}</p>
   <div class="ccard fade" id="card"><p class="qt">${esc(q.q)}</p>
-  ${q.o.map((o,j)=>`<button class="opt ${S.resp[n]===L[j]?'on':''}" data-o="${L[j]}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}
-  ${sxUI(n)}
-  <div class="row"><button class="tog ${S.dud[n]?'on':''}" id="dud">Dudo</button><button class="flag ${raro?'on':''}" id="fl">⚑ Algo raro</button></div>
+  ${q.o.map((o,j)=>opUI(n, j, o)).join('')}
+  <div class="row"><button id="clr" ${S.resp[n]?'':'disabled'}>Dejar en blanco</button><button class="flag ${raro?'on':''}" id="fl">⚑ Algo raro</button></div>
   ${raroUI(n)}</div>
   <div class="row"><button id="prev" ${pos===0?'disabled':''}>←</button><button id="luego" style="flex:2">${S.luego[n]?'Quitar de «Luego»':'Luego ↷'}</button><button class="primary" id="next" style="flex:2">${pos===lista.length-1?(S.pasada===1?'Ir al repaso':'Entregar'):'Siguiente →'}</button></div>
-  <p class="hint">${S.pasada===1?'Al contestar pasa sola a la siguiente. '+'Si dudas, pulsa «Dudo» antes. Desliza a la izquierda para dejarla para luego.':'Solo ves las que dejaste para luego, las dudosas y las que están en blanco.'}</p>
+  <p class="hint">${S.pasada===1?'Contesta con un toque: «Segura» o «Dudo» dentro de la respuesta, y pasa sola. Desliza a la izquierda para dejarla para luego.':'Solo ves las que dejaste para luego, las dudosas y las que están en blanco.'}</p>
   <div class="pdots">${T.preguntas.map(p=>`<i class="${p.n===n?'c':S.luego[p.n]?'l':S.resp[p.n]?'a':''}"></i>`).join('')}</div>
   <p class="small mute" style="margin-top:10px">${pend} para luego o en blanco · <button id="end" style="min-height:36px;padding:2px 10px;font-size:14px">Entregar ya</button></p>`;
   lastT = lastT || Date.now();
@@ -302,12 +328,12 @@ function testC(){
     else if(S.pasada === 1){ S.pasada = 2; S.cur = -1; save(); ev('simulacro_pasada2', {pendientes: colaC().length, segundos: Math.round(S.gastado)}); render(); scrollTo(0,0); }
     else confirmar(flush); };
   const anim = () => { const c = $('#card'); if(c && !matchMedia('(prefers-reduced-motion: reduce)').matches){ c.classList.add('out'); setTimeout(render, 160); } else render(); scrollTo(0,0); };
-  $$('.opt').forEach(b => b.onclick = () => { elegir(n, b.dataset.o); if(S.luego[n]) delete S.luego[n]; flush();
-    $$('.opt').forEach(x => x.classList.toggle('on', x===b));
-    setTimeout(() => { if(!S.dud[n]) avanzar(); else render(); }, 220); });
-  $$('[data-sx]').forEach(b => b.onclick = () => { S.sx[n] = S.sx[n] === +b.dataset.sx ? null : +b.dataset.sx; flush(); save();
-    $$('[data-sx]').forEach(x => x.classList.toggle('on', S.sx[n] === +x.dataset.sx)); });   // solo marca; no avanza ni frena
-  $('#dud').onclick = () => { S.dud[n] = !S.dud[n]; flush(); render(); };
+  $$('[data-z]').forEach(b => b.onclick = () => { flush(); const c = marcar(n, b.dataset.o, +b.dataset.z); if(c && S.luego[n]) delete S.luego[n]; save();
+    if(!c) return render();
+    $$('.op').forEach(x => x.classList.toggle('on', x.dataset.op === b.dataset.o)); $$('[data-z]').forEach(x => x.classList.toggle('on', x === b));
+    setTimeout(avanzar, 220); });   // «Dudo» también avanza: vuelve en el repaso
+  pista($('#card'));
+  $('#clr').onclick = () => { flush(); blanco(n); save(); render(); };
   $('#fl').onclick = () => { if(raro){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; flush(); render(); };
   bindRaro();
   $('#luego').onclick = () => { if(faltaAqui(n)) return avisoSeg(n); if(S.luego[n]) { delete S.luego[n]; flush(); render(); } else { S.luego[n] = true; S.dej = S.dej || {}; S.dej[n] = true; avanzar(); } };
@@ -331,8 +357,7 @@ function testC(){
 function filaP(q, pleg){ const n = q.n, raro = S.raro[n] !== undefined;
   return `<div class="pr" id="p${n}"><div class="prow">
     <button class="pn" data-x="${n}" aria-label="Pregunta ${n}">${n}${pleg?'<small>▾</small>':''}</button>
-    ${['a','b','c'].map(l=>`<button class="pb ${S.resp[n]===l?'on':''}" data-o="${l}" aria-label="${n} ${l}">${l}</button>`).join('')}
-    <button class="pd ${S.dud[n]?'on':''}" data-pd="${n}" aria-label="Dudo en la ${n}">?</button>
+    ${['a','b','c'].map(l=>{ const z = S.resp[n]===l ? S.sx[n] : null; return `<div class="pb2"><button class="${z===0?'on':''}" data-o="${l}" data-z="0" aria-label="${n} ${l}, segura">${l} ✓</button><button class="du ${z===1?'on':''}" data-o="${l}" data-z="1" aria-label="${n} ${l}, dudo">${l} ?</button></div>`; }).join('')}
     <button class="pf ${raro?'on':''}" data-pf="${n}" aria-label="Algo raro en la ${n}">⚑</button></div>
     ${pleg && S.abierta === n ? `<div class="penun"><p class="qt">${esc(q.q)}</p>${q.o.map((o,j)=>`<p class="ans-l">${L[j]}) ${esc(o)}</p>`).join('')}</div>` : ''}
     ${raro ? `<div style="padding:0 0 10px">${raroUI(n)}</div>` : ''}</div>`; }
@@ -341,7 +366,7 @@ function plantilla(){
   const ancho = V === 'e' && matchMedia('(min-width: 900px)').matches;
   const pleg = V === 'e' && !ancho;
   const cab = `<div class="bar"><span class="mute small" id="cnt"></span><span class="clock ${left()<60?'low':''}" id="clk">${mmss(left())}</span></div>`;
-  const hoja = `<p class="small mute" style="margin:0 0 6px">Plantilla de respuestas · toca la letra (otra vez para borrarla) · ? dudo · ⚑ algo raro${pleg?' · toca el número para ver el enunciado':''}</p>
+  const hoja = `<p class="small mute" style="margin:0 0 6px">Plantilla de respuestas · un toque: ✓ segura, ? dudo (otra vez para dejarla en blanco) · ⚑ algo raro${pleg?' · toca el número para ver el enunciado':''}</p>
     <div class="plant">${T.preguntas.map(q => filaP(q, pleg)).join('')}</div>
     <div class="row"><button class="primary" id="end">Entregar</button></div>`;
   document.body.classList.toggle('ancho', ancho);
@@ -353,8 +378,7 @@ function plantilla(){
   upd();
   const redo = n => { const el = $(`#p${n}`); if(!el) return; el.outerHTML = filaP(Q(n), pleg); bindFila(n); upd(); };
   function bindFila(n){ const el = $(`#p${n}`);
-    el.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { flushTo(n); if(S.resp[n] === b.dataset.o) delete S.resp[n]; else elegir(n, b.dataset.o); save(); redo(n); });
-    el.querySelector('[data-pd]').onclick = () => { S.dud[n] = !S.dud[n]; save(); redo(n); };
+    el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { flushTo(n); marcar(n, b.dataset.o, +b.dataset.z); save(); redo(n); });
     el.querySelector('[data-pf]').onclick = () => { if(S.raro[n] !== undefined){ delete S.raro[n]; delete S.raroTxt[n]; } else S.raro[n] = null; save(); redo(n); };
     el.querySelector('[data-x]').onclick = () => { if(pleg){ const prev = S.abierta; S.abierta = prev === n ? null : n; save(); if(prev && prev !== n) redo(prev); redo(n); }
       else if(ancho){ const c = $(`#c${n}`); if(c) c.scrollIntoView({behavior:'smooth', block:'start'}); } };
@@ -392,14 +416,22 @@ function confirmar(flush){
 }
 function entregar(){
   clearInterval(tick); tick = null;
-  S.fin = Date.now(); const r = nota();
+  S.fin = Date.now(); const r = nota(), x = estrategia();
   ev('simulacro_entregado', {nota: +r.n.toFixed(2), aciertos: r.a, errores: r.e, blancos: r.b, segundos: Math.round(S.gastado), agotado: !!S.agotado,
+    segura_contestadas: x.sc, segura_aciertos: x.sa, dudo_contestadas: x.dc, dudo_aciertos: x.da, sin_seguridad: x.ns, nota_sin_dudo: x.nsd,
     detalle: T.preguntas.map(p => ({n: p.n, tema: p.tema, resp: S.resp[p.n] || null, acierto: S.resp[p.n] ? S.resp[p.n] === K[p.n] : null,
-      seg: Math.round(S.seg[p.n] || 0), dudo: !!S.dud[p.n], cambios: S.cambios[p.n] || 0, luego: !!(S.dej && S.dej[p.n]),
+      seg: Math.round(S.seg[p.n] || 0), dudo: !!S.dud[p.n], cambios: S.cambios[p.n] || 0, cambios_seg: (S.cambiosSeg && S.cambiosSeg[p.n]) || 0, luego: !!(S.dej && S.dej[p.n]),
       raro: S.raro[p.n] === undefined ? null : (S.raro[p.n] === null ? 'sin motivo' : RARO[S.raro[p.n]]), raro_txt: S.raroTxt[p.n] || null,
-      casi_imposible: p.ci || null, seg_examen: T.seg_examen ? (S.sx[p.n] != null ? SEGX[S.sx[p.n]] : null) : undefined, seguridad: T.seguridad ? (S.segu[p.n] != null ? SEGU[S.segu[p.n]] : null) : undefined}))});
+      casi_imposible: p.ci || null, seg_examen: S.resp[p.n] && S.sx[p.n] != null ? SEGX[S.sx[p.n]] : null, seguridad: T.seguridad ? (S.segu[p.n] != null ? SEGU[S.segu[p.n]] : null) : undefined}))});
   go('fin');
 }
+
+/* Estrategia de examen (B2): contestar dudando compensa si en «Dudo» se acierta más de 1 de cada 3 (3 opciones, el fallo resta 0,5).
+   nota_sin_dudo = la nota que habría salido dejando en blanco todas las «Dudo». */
+function estrategia(){ let sc=0, sa=0, dc=0, da=0, ns=0, a=0, e=0;
+  for(const p of T.preguntas){ const r = S.resp[p.n]; if(!r) continue; const ok = r === K[p.n], z = S.sx[p.n];
+    if(z === 1){ dc++; if(ok) da++; } else { if(z === 0) sc++; else ns++; if(ok){ if(z === 0) sa++; a++; } else e++; } }
+  return {sc, sa, dc, da, ns, nsd: +Math.max(0, (a - e/2) * 10 / N).toFixed(2)}; }
 
 function fin(){
   const r = nota(), F = T.preguntas.filter(p => S.resp[p.n] && S.resp[p.n] !== K[p.n]);
