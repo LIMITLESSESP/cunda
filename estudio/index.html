@@ -5295,6 +5295,45 @@ const SEG_NUEVA_DEF = (DATA.seg_nueva && (DATA.seg_nueva[U] || DATA.seg_nueva['*
 function segNueva(){ const v = (S.segNueva || []).slice().sort((a, b) => a - b); return v.length ? Math.min(180, Math.max(10, v[v.length >> 1])) : SEG_NUEVA_DEF; }
 function estimaMin(nRep, nNuevas){ const act = (nRep * segRepaso() + nNuevas * segNueva()) / 60;
   return Math.max(1, Math.round(act + Math.floor(act / BLOQUE_MIN) * DESCANSO_MIN)); }
+/* ---- Tiempo límite por tarjeta (B11, aprobado por Jorge el 11-dic 12:53, «adelante» el 14-dic; knowledge/claude/metodos-1-ano-1-mes.md) ----
+   Mitad y mitad DENTRO de cada persona: cada tarjeta cae siempre en el mismo brazo («con» o «sin» límite), al azar por persona
+   (hash de usuario + id), para comparar segundos por hecho y recuerdo a 7 días entre las dos mitades.
+   Entra el día de estudio LIMITE.dia de cada uno (semana 2): antes solo se apuntan tiempos y brazo.
+   Límite = percentil 90 de sus propios segundos hasta ver la respuesta cuando la sabía (nota ≥ 2), por tipo de tarjeta
+   (tipo + escrita o no), últimos 60; solo con tiempos sin cortar (brazo «sin», o antes de activarse), así el límite no se
+   encoge por sí solo. Con menos de LIMITE.muestra tiempos de ese tipo, los de todos sus tipos; si tampoco, LIMITE.seg.
+   No se aplica a la primera vez que se ve una tarjeta nueva (no hay nada que recordar). Al agotarse, la tarjeta se da la
+   vuelta y cuenta como «No la sabía». Con la pestaña oculta el reloj se para. */
+const LIMITE = Object.assign({activa: true, dia: 8, pct: 0.9, muestra: 15, ventana: 60, seg: 25, min: 8, max: 60}, DATA.limite || {});
+function hashStr(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const brazo = id => (hashStr(U + '|' + id) & 1) ? 'con' : 'sin';
+const limiteActivo = () => LIMITE.activa && ((S.diasEstudio || []).length + (S.diasEstudio && S.diasEstudio[S.diasEstudio.length - 1] === hoy() ? 0 : 1)) >= LIMITE.dia;
+const claveTipo = (t, escrita) => (t.tipo || 'v1') + (escrita ? '-escrita' : '');
+function pctil(v, p){ const s = v.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; }
+function limiteSeg(t, escrita){
+  const T = S.tiempos || {}, k = claveTipo(t, escrita), propio = T[k] || [];
+  let v = propio.length >= LIMITE.muestra ? propio : [].concat(...Object.values(T)), fuente = propio.length >= LIMITE.muestra ? 'tipo' : 'todos';
+  if(v.length < LIMITE.muestra){ v = null; fuente = 'defecto'; }
+  const seg = v ? Math.round(pctil(v, LIMITE.pct)) : LIMITE.seg;
+  return {seg: Math.min(LIMITE.max, Math.max(LIMITE.min, seg)), fuente, n: v ? v.length : 0}; }
+let relojLim = null;
+function armaLimite(){   // al pintar la tarjeta: decide si lleva límite y arranca la cuenta atrás
+  const a = ses.actual, t = POR_ID[a.id]; a.brazo = brazo(a.id); a.limActivo = limiteActivo();
+  a.lim = (a.limActivo && a.brazo === 'con' && !a.nueva) ? limiteSeg(t, a.comprobar) : null;
+  clearInterval(relojLim); if(!a.lim) return;
+  a.limRestaMs = a.lim.seg * 1000; a.limDesde = document.hidden ? null : Date.now();
+  relojLim = setInterval(tickLimite, 100); }
+function restaLimite(a){ return a.limRestaMs - (a.limDesde ? Date.now() - a.limDesde : 0); }
+function tickLimite(){ const a = ses && ses.actual; if(!a || !a.lim || a.tMostrar){ clearInterval(relojLim); return; }
+  const r = restaLimite(a), b = $('#lim>i'); if(b) b.style.width = Math.max(0, 100 * r / (a.lim.seg * 1000)) + '%';
+  if(r <= 0){ clearInterval(relojLim); a.agotado = true; mostrar(); } }
+document.addEventListener('visibilitychange', () => { const a = ses && ses.actual; if(!a || !a.lim || a.tMostrar) return;
+  if(document.hidden){ if(a.limDesde){ a.limRestaMs = restaLimite(a); a.limDesde = null; } }   // se para con la pestaña oculta
+  else if(!a.limDesde) a.limDesde = Date.now(); });
+function apuntaTiempo(a, t, r, segVer){   // tiempos sin cortar de las que sabía: de ahí sale el límite
+  if(a.nueva || r < 2 || a.agotado || (a.limActivo && a.brazo === 'con')) return;
+  const T = S.tiempos = S.tiempos || {}, k = claveTipo(t, a.comprobar);
+  T[k] = (T[k] || []).concat(Math.round(segVer * 10) / 10).slice(-LIMITE.ventana); }
 function topeRepasos(){ return Math.max(20, Math.round(MIN_DIA * 60 / segRepaso())); }
 function prioridad(ids, ahora){   // capa «ya salió» primero; dentro, lo que más se ha olvidado (menor recuerdo previsto)
   const r = Object.fromEntries(ids.map(id => [id, sched.retrievability(carta(id), ahora, false)]));
@@ -5363,7 +5402,7 @@ function siguiente(){
     id = ap[0]; }
   if(!id) return terminar('objetivo');
   ses.actual = {id, nueva: !S.tarjetas[id], t0: Date.now(), tMostrar: null, comprobar: (DATA.v2 && POR_ID[id].tipo === 'corta') || Math.random() < PROB_COMPROBACION, escrita: null};   // protocolo paso 2 [J, 10-dic]: corta, siempre escrita
-  pintarTarjeta();
+  armaLimite(); pintarTarjeta();
 }
 
 /* ---- pantallas ---- */
@@ -5429,6 +5468,7 @@ function pintarTarjeta(){
   const a = ses.actual, t = POR_ID[a.id];
   app.innerHTML = barra() + `<p class="ctx">${ctx(t)}${a.nueva ? ' · <b>nueva</b>' : ''}</p>
   <p class="fr">${frente(t)}</p>
+  ${a.lim ? `<div class="prog fino" id="lim" title="Tiempo para recordarla" style="margin:-8px 0 14px"><i style="width:100%;background:var(--brasa);transition:none"></i></div>` : ''}
   ${a.comprobar ? `<p class="small mute" style="margin:0 0 6px">Esta vez, escríbela antes de verla:</p><input id="esc" autocomplete="off" autocapitalize="off" spellcheck="false"><div style="height:12px"></div>` : ''}
   <div class="row"><button class="primary" id="ver">Ver la respuesta <span class="small">(espacio)</span></button></div>`;
   if(a.comprobar){ $('#esc').focus(); $('#esc').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); mostrar(); } }; }
@@ -5455,19 +5495,20 @@ function cotejo(escrita, respuesta){
   return {ok, pct}; }
 const bloqueada = a => a.comprobar && !a.coincide && !a.otrasPalabras;   // «La sabía»/«Fácil» ocultos hasta confirmar «otras palabras»
 function mostrar(){
-  const a = ses.actual, t = POR_ID[a.id]; if(a.tMostrar) return;
+  const a = ses.actual, t = POR_ID[a.id]; if(a.tMostrar) return; clearInterval(relojLim);
   const repinta = a.otrasPalabras && a.tMostrar0; a.tMostrar = repinta ? a.tMostrar0 : Date.now(); a.tMostrar0 = a.tMostrar;
   if(a.comprobar && !repinta) a.escrita = ($('#esc') || {}).value || '';
   if(a.comprobar){ const c = [t.respuesta].concat(t.acepta || []).map(r => cotejo(a.escrita, r)).sort((x, y) => y.ok - x.ok || y.pct - x.pct)[0]; a.coincide = c.ok; a.coincidePct = c.pct; } else a.coincide = null;   // v2: también las respuestas aceptadas
   app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
   <p class="fr">${frente(t)}</p>
   <p class="resp">${esc(t.respuesta)}</p>
-  ${a.comprobar ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
+  ${a.agotado ? `<p class="small" style="color:var(--brasa)"><b>⏱ Se acabó el tiempo:</b> cuenta como «No la sabía». Léela bien; volverá pronto.</p>` : ''}
+  ${a.comprobar ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.agotado ? '' : a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
   ${t.hermano ? `<p class="fila"><b>No confundir con:</b> ${esc(t.hermano)}</p>` : `<p class="fila">${esc(t.fila)}</p>`}
-  <div class="row rate">
+  ${a.agotado ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
     <button data-r="1">No la sabía<small>←</small></button><button data-r="2">Me costó<small>↓</small></button>
-    ${bloqueada(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>'}</div>
-  ${bloqueada(a) ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
+    ${bloqueada(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>'}</div>`}
+  ${bloqueada(a) && !a.agotado ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
   ${t.norma === 'doctrina' ? `<p><button class="link" id="temario">📖 Leer esto en un temario</button></p><div id="temariobox"></div>` : ''}
   <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => calificar(+b.dataset.r));
@@ -5481,7 +5522,8 @@ function mostrar(){
     $('#malok').onclick = () => { S.retiradas[a.id] = true; save(); ev('esto_esta_mal', {tarjeta: a.id, fila_id: t.fila_id, texto: $('#maltxt').value}); ses.hechas++; siguiente(); }; };
 }
 function calificar(r){
-  const a = ses.actual, t = POR_ID[a.id], ahora = new Date();
+  const a = ses.actual, t = POR_ID[a.id], ahora = new Date(); if(a.agotado) r = 1;   // B11: tiempo agotado = «No la sabía»
+  const segVer = (a.tMostrar - a.t0) / 1000; apuntaTiempo(a, t, r, segVer);
   const antes = carta(a.id) || F.createEmptyCard(ahora);
   const rPrev = S.tarjetas[a.id] ? sched.retrievability(antes, ahora, false) : null;
   const res = (antes.state === 0 && r >= 3 ? schedNuevaSabida : sched).next(antes, ahora, r);
@@ -5496,14 +5538,16 @@ function calificar(r){
   save();
   ses.hechas++; ses.pos++; if(r >= 3) ses.sabia++;
   ev('repaso', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema, capa: t.capa, nueva: a.nueva, nota: r,
-    seg_hasta_ver: Math.round((a.tMostrar - a.t0) / 100) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
+    seg_hasta_ver: Math.round(segVer * 10) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
     comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null, otras_palabras: a.comprobar ? !!a.otrasPalabras : null,
     hora_local: ahora.toLocaleTimeString('es-ES', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit'}),
     dia_semana: ahora.toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid', weekday: 'short'}),
     minuto_sesion: Math.round((ahora - ses.ini) / 6000) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
     dias_desde_ultima: diasDesde === null ? null : Math.round(diasDesde * 100) / 100,
     estabilidad_antes: a.nueva ? null : antes.stability, dificultad_antes: a.nueva ? null : antes.difficulty, recuerdo_previsto: rPrev,
-    estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, de_simulacro: PRIO_SET.has(a.id), sesion: S.sesiones, rescate: !!S.dia.lote});
+    estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, de_simulacro: PRIO_SET.has(a.id), sesion: S.sesiones, rescate: !!S.dia.lote,
+    limite_brazo: a.brazo, limite_activo: !!a.limActivo, limite_seg: a.lim ? a.lim.seg : null, limite_fuente: a.lim ? a.lim.fuente : null, limite_muestra: a.lim ? a.lim.n : null,
+    limite_agotado: !!a.agotado, tipo: t.tipo || null});
   siguiente();
 }
 function terminar(motivo){
@@ -5523,7 +5567,9 @@ addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.t
   if(e.key === ' ' && !ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){ e.preventDefault(); mostrar(); }
   else if(ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){   // [J, 7-dic] ← no la sabía · ↓ me costó · → la sabía · ↑ fácil (1-4 siguen valiendo)
     const r = {ArrowLeft: 1, ArrowDown: 2, ArrowRight: 3, ArrowUp: 4, '1': 1, '2': 2, '3': 3, '4': 4}[e.key];
-    if(r && !(r >= 3 && bloqueada(ses.actual))){ e.preventDefault(); calificar(r); } } });
+    if(ses.actual.agotado){ if((r || e.key === ' ' || e.key === 'Enter') && Date.now() - ses.actual.tMostrar > 800){   // margen: que una tecla de lo que escribía no la pase sin leerla
+      e.preventDefault(); calificar(1); } }
+    else if(r && !(r >= 3 && bloqueada(ses.actual))){ e.preventDefault(); calificar(r); } } });
 inicio(); enviar();
 </script>
 </body>
