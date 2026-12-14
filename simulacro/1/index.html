@@ -422,7 +422,7 @@ function entregar(){
   S.fin = Date.now(); const r = nota(), x = estrategia();
   ev('simulacro_entregado', {nota: +r.n.toFixed(2), aciertos: r.a, errores: r.e, blancos: r.b, segundos: Math.round(S.gastado), agotado: !!S.agotado,
     segura_contestadas: x.sc, segura_aciertos: x.sa, dudo_contestadas: x.dc, dudo_aciertos: x.da, sin_seguridad: x.ns, nota_sin_dudo: x.nsd,
-    detalle: T.preguntas.map(p => ({n: p.n, tema: p.tema, resp: S.resp[p.n] || null, acierto: S.resp[p.n] ? S.resp[p.n] === K[p.n] : null,
+    detalle: T.preguntas.map(p => ({n: p.n, orig: p.orig ?? p.n, tema: p.tema, resp: S.resp[p.n] || null, acierto: S.resp[p.n] ? S.resp[p.n] === K[p.n] : null,
       seg: Math.round(S.seg[p.n] || 0), dudo: !!S.dud[p.n], cambios: S.cambios[p.n] || 0, cambios_seg: (S.cambiosSeg && S.cambiosSeg[p.n]) || 0, luego: !!(S.dej && S.dej[p.n]),
       raro: S.raro[p.n] === undefined ? null : (S.raro[p.n] === null ? 'sin motivo' : RARO[S.raro[p.n]]), raro_txt: S.raroTxt[p.n] || null,
       casi_imposible: p.ci || null, seg_examen: S.resp[p.n] && S.sx[p.n] != null ? SEGX[S.sx[p.n]] : null, seguridad: T.seguridad ? (S.segu[p.n] != null ? SEGU[S.segu[p.n]] : null) : undefined}))});
