@@ -5437,21 +5437,27 @@ function cotejo(escrita, respuesta){
   const hits = R.filter(r => E.some(e => igual(e, r))).length, pct = Math.round(100 * hits / R.length) / 100;
   const ok = (R.length <= 2 ? hits === R.length : pct >= 0.66) && E.length <= 2 * R.length + 4;
   return {ok, pct}; }
+const bloqueada = a => a.comprobar && !a.coincide && !a.otrasPalabras;   // «La sabía»/«Fácil» ocultos hasta confirmar «otras palabras»
 function mostrar(){
   const a = ses.actual, t = POR_ID[a.id]; if(a.tMostrar) return;
-  a.tMostrar = Date.now(); if(a.comprobar) a.escrita = ($('#esc') || {}).value || '';
+  const repinta = a.otrasPalabras && a.tMostrar0; a.tMostrar = repinta ? a.tMostrar0 : Date.now(); a.tMostrar0 = a.tMostrar;
+  if(a.comprobar && !repinta) a.escrita = ($('#esc') || {}).value || '';
   if(a.comprobar){ const c = [t.respuesta].concat(t.acepta || []).map(r => cotejo(a.escrita, r)).sort((x, y) => y.ok - x.ok || y.pct - x.pct)[0]; a.coincide = c.ok; a.coincidePct = c.pct; } else a.coincide = null;   // v2: también las respuestas aceptadas
   app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
   <p class="fr">${frente(t)}</p>
   <p class="resp">${esc(t.respuesta)}</p>
-  ${a.comprobar ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'}</p>` : ''}
+  ${a.comprobar ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
   ${t.hermano ? `<p class="fila"><b>No confundir con:</b> ${esc(t.hermano)}</p>` : `<p class="fila">${esc(t.fila)}</p>`}
   <div class="row rate">
     <button data-r="1">No la sabía<small>←</small></button><button data-r="2">Me costó<small>↓</small></button>
-    <button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button></div>
+    ${bloqueada(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>'}</div>
+  ${bloqueada(a) ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
   ${t.norma === 'doctrina' ? `<p><button class="link" id="temario">📖 Leer esto en un temario</button></p><div id="temariobox"></div>` : ''}
   <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => calificar(+b.dataset.r));
+  // [14-dic, hilo «Revisar el primer simulacro de Juanma»] Si lo escrito no coincide, «La sabía» y «Fácil» piden un toque más:
+  // el 14-dic Juanma marcó «La sabía» en 9 de 19 que no coincidían (p. ej. «español» por «abuelo o abuela») y Kevin en 4 de 6.
+  if($('#otraspal')) $('#otraspal').onclick = () => { a.otrasPalabras = true; a.tMostrar = 0; mostrar(); };
   // Prueba de puerta falsa (J, 12-dic): ¿piden temario propio en los temas sin ley? Se cuenta el clic; no hay temario detrás.
   if($('#temario')) $('#temario').onclick = () => { if(!a.temarioPedido){ a.temarioPedido = true; ev('temario_pedido', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema}); }
     $('#temariobox').innerHTML = `<p class="small">Aún no tenemos temario propio de este tema. Lo apuntamos: nos ayuda a decidir si lo hacemos.</p>`; };
@@ -5474,7 +5480,7 @@ function calificar(r){
   ses.hechas++; ses.pos++; if(r >= 3) ses.sabia++;
   ev('repaso', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema, capa: t.capa, nueva: a.nueva, nota: r,
     seg_hasta_ver: Math.round((a.tMostrar - a.t0) / 100) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
-    comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null,
+    comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null, otras_palabras: a.comprobar ? !!a.otrasPalabras : null,
     hora_local: ahora.toLocaleTimeString('es-ES', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit'}),
     dia_semana: ahora.toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid', weekday: 'short'}),
     minuto_sesion: Math.round((ahora - ses.ini) / 6000) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
@@ -5500,7 +5506,7 @@ addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.t
   if(e.key === ' ' && !ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){ e.preventDefault(); mostrar(); }
   else if(ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){   // [J, 7-dic] ← no la sabía · ↓ me costó · → la sabía · ↑ fácil (1-4 siguen valiendo)
     const r = {ArrowLeft: 1, ArrowDown: 2, ArrowRight: 3, ArrowUp: 4, '1': 1, '2': 2, '3': 3, '4': 4}[e.key];
-    if(r){ e.preventDefault(); calificar(r); } } });
+    if(r && !(r >= 3 && bloqueada(ses.actual))){ e.preventDefault(); calificar(r); } } });
 inicio(); enviar();
 </script>
 </body>
