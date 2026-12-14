@@ -156,7 +156,10 @@ const V = (()=>{ if(MODO && !PROTO) return MODO; let v = (QS.get('v') || QS.get(
 const PRINT = QS.has('print');
 const FIJO = (MODO && !PROTO) || (QS.has('u') && (QS.has('v') || QS.has('variant')));   // enlace para Kevin o Juanma: sin selector
 const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30);
-const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (U || 'anon');
+const PRUEBA = QS.get('prueba') === '1';   // modo prueba de Jorge [14-dic]: no envía nada a PostHog y guarda aparte de los alumnos
+const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (PRUEBA ? 'prueba-' : '') + (U || 'anon');
+if(PRUEBA) document.body.insertAdjacentHTML('afterbegin', `<div id="aviso-prueba" style="padding:8px 16px;background:#b8400f;color:#fff;font:600 14px system-ui,sans-serif;text-align:center">Modo prueba: no se envía nada. <button id="pr-cero" style="font:inherit;min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff">Empezar de cero</button> <a href="../../estudio/?u=${encodeURIComponent(U || 'prueba')}&prueba=1" style="color:#fff">Volver al estudio</a></div>`);
+if(PRUEBA) document.getElementById('pr-cero').onclick = () => { try{ localStorage.removeItem(SKEY); }catch(e){} location.reload(); };
 const QKEY = 'cunda-cola-' + (U || 'anon');
 let S = load(SKEY) || {vista:'tarjeta', fase:'inicio', u:U, resp:{}, dud:{}, raro:{}, raroTxt:{}, seg:{}, cambios:{}, mot:{}, luego:{}, pasada:1, cur:0, ini:null, fin:null, gastado:0, ver: T.seguridad ? 'todas' : 'fallos', segu:{}};
 S.segu = S.segu || {}; S.sx = S.sx || {}; for(const k in S.sx){ if(S.sx[k] === 2) S.sx[k] = 1; }   // estado guardado con los 3 niveles viejos: «A ciegas» pasa a «Dudo»
@@ -187,6 +190,7 @@ if(!FIJO && !PRINT){
 /* ---- Envío a PostHog: cola guardada en el móvil; reintenta hasta que llega ---- */
 let cola = load(QKEY) || [];
 function ev(event, props){
+  if(PRUEBA) return;   // modo prueba: nada a PostHog
   cola.push({event, distinct_id: S.u || 'anon', timestamp: new Date().toISOString(),
     properties: Object.assign({simulacro: T.id, usuario: S.u || 'anon', variante: V, modo: MODO && !PROTO ? (MODO === 'd' ? 'examen' : 'normal') : 'prototipo', $process_person_profile: false}, props)});
   store(QKEY, cola); enviar();
@@ -444,10 +448,10 @@ function fin(){
   <p class="small mute" style="margin:14px 0 0">Verde, acierto · rojo, fallo · blanco, en blanco. Pulsa un número para ir a esa pregunta.</p>
   <div class="rgrid" id="rgrid">${T.preguntas.map(p => { const m = S.resp[p.n], e = !m ? 'en blanco' : m === K[p.n] ? 'acierto' : 'fallo';
     return `<button class="${!m ? '' : m === K[p.n] ? 'ok' : 'bad'}" data-ir="${p.n}" aria-label="Pregunta ${p.n}: ${e}">${p.n}</button>`; }).join('')}</div>
-  <p class="small mute" id="env">${PH_ON ? (cola.length ? 'Enviando resultados…' : 'Resultados enviados. No tienes que hacer nada más.') : 'Envío automático desactivado en este prototipo (falta la clave de PostHog).'}</p>
+  <p class="small mute" id="env">${PRUEBA ? 'Modo prueba: no se ha enviado nada.' : PH_ON ? (cola.length ? 'Enviando resultados…' : 'Resultados enviados. No tienes que hacer nada más.') : 'Envío automático desactivado en este prototipo (falta la clave de PostHog).'}</p>
   <div class="seg" role="tablist"><button class="${S.ver!=='todas'?'on':''}" data-v="fallos">Fallos (${F.length})</button><button class="${S.ver==='todas'?'on':''}" data-v="todas">Todas (${N})</button></div>
   ${lista.length ? lista.map(card).join('') : '<p class="box">Ningún fallo. Mira «Todas» para repasar las citas.</p>'}
-  ${U ? `<div class="row" style="margin-top:18px"><a href="../../estudio/?u=${encodeURIComponent(U)}" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:600;background:var(--ink);color:var(--bg)">Ir a estudiar</a></div>` : ''}
+  ${U ? `<div class="row" style="margin-top:18px"><a href="../../estudio/?u=${encodeURIComponent(U)}${PRUEBA ? '&prueba=1' : ''}" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:600;background:var(--ink);color:var(--bg)">Ir a estudiar</a></div>` : ''}
   <button class="arriba" id="arriba">↑ Cuadrícula</button><div style="height:64px"></div>
   ${FIJO ? '' : `<p class="aviso">Prototipo: para probar otra variante, usa la barra de arriba. <button id="rst" style="min-height:36px;padding:2px 10px;font-size:14px">Repetir esta variante</button></p>`}</div>`;
   $$('[data-v]').forEach(b => b.onclick = () => { S.ver = b.dataset.v; save(); fin(); });
