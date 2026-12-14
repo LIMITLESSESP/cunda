@@ -49,6 +49,9 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 .grid button{min-height:44px;padding:0;font-size:14px;font-weight:500}
 .grid .ans{background:var(--panel)}.grid .cur{border-color:var(--ink);border-width:2.5px}
 .grid .dud::after{content:"?";color:var(--brasa);margin-left:1px}.grid .fl::after{content:"⚑";color:var(--brasa);font-size:11px;margin-left:1px}
+.rgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:8px 0 16px}.rgrid button{min-height:36px;padding:0;font-size:13px;font-weight:600;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.rgrid button.ok{background:var(--ok);border-color:var(--ok);color:var(--bg)}.rgrid button.bad{background:var(--brasa);border-color:var(--brasa);color:var(--bg)}
+.card{scroll-margin-top:12px}.arriba{position:fixed;right:max(16px,4vw);bottom:max(16px,env(safe-area-inset-bottom));z-index:3;min-height:44px;padding:6px 16px;border-radius:999px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 .big{font-weight:700;font-size:clamp(56px,16vw,88px);line-height:1;margin:6px 0}
 .card{border-top:1px solid var(--line);padding:16px 0}
 .card .qt{font-size:17px;margin-bottom:8px}
@@ -438,12 +441,21 @@ function fin(){
   const lista = S.ver === 'todas' ? T.preguntas : F;
   $('#app').innerHTML = `<div class="fade"><p class="mute">Tu nota</p><p class="big">${r.n.toFixed(2).replace('.',',')}</p>
   <p class="mute">${r.a} aciertos · ${r.e} fallos · ${r.b} en blanco${S.agotado?' · se acabó el tiempo':''}</p>
+  <p class="small mute" style="margin:14px 0 0">Verde, acierto · rojo, fallo · blanco, en blanco. Pulsa un número para ir a esa pregunta.</p>
+  <div class="rgrid" id="rgrid">${T.preguntas.map(p => { const m = S.resp[p.n], e = !m ? 'en blanco' : m === K[p.n] ? 'acierto' : 'fallo';
+    return `<button class="${!m ? '' : m === K[p.n] ? 'ok' : 'bad'}" data-ir="${p.n}" aria-label="Pregunta ${p.n}: ${e}">${p.n}</button>`; }).join('')}</div>
   <p class="small mute" id="env">${PH_ON ? (cola.length ? 'Enviando resultados…' : 'Resultados enviados. No tienes que hacer nada más.') : 'Envío automático desactivado en este prototipo (falta la clave de PostHog).'}</p>
   <div class="seg" role="tablist"><button class="${S.ver!=='todas'?'on':''}" data-v="fallos">Fallos (${F.length})</button><button class="${S.ver==='todas'?'on':''}" data-v="todas">Todas (${N})</button></div>
   ${lista.length ? lista.map(card).join('') : '<p class="box">Ningún fallo. Mira «Todas» para repasar las citas.</p>'}
   ${U ? `<div class="row" style="margin-top:18px"><a href="../../estudio/?u=${encodeURIComponent(U)}" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:600;background:var(--ink);color:var(--bg)">Ir a estudiar</a></div>` : ''}
+  <button class="arriba" id="arriba">↑ Cuadrícula</button><div style="height:64px"></div>
   ${FIJO ? '' : `<p class="aviso">Prototipo: para probar otra variante, usa la barra de arriba. <button id="rst" style="min-height:36px;padding:2px 10px;font-size:14px">Repetir esta variante</button></p>`}</div>`;
   $$('[data-v]').forEach(b => b.onclick = () => { S.ver = b.dataset.v; save(); fin(); });
+  // Cuadrícula de corrección (petición de Kevin, 14-dic): ir a una pregunta sin bajar por toda la página
+  $$('[data-ir]').forEach(b => b.onclick = () => { const n = +b.dataset.ir;
+    if(S.ver !== 'todas' && !F.some(p => p.n === n)){ S.ver = 'todas'; save(); fin(); }
+    const c = $(`#c${n}`); if(c) c.scrollIntoView({block:'start'}); });
+  $('#arriba').onclick = () => $('#rgrid').scrollIntoView({block:'start'});
   $$('.chips[data-m]').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
     const n = +g.dataset.m; S.mot[n] = +b.dataset.v; save();
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b));
@@ -464,7 +476,7 @@ function prom(ids){ if(!ids || !ids.length) return ''; const ps = [...new Set(id
 function card(p){
   const n = p.n, mi = S.resp[n], ok = mi === K[n];
   const est = !mi ? '<span class="tag">en blanco</span>' : ok ? '<span class="tag ok">acierto</span>' : '<span class="tag bad">fallo</span>';
-  return `<div class="card"><p class="qn">Pregunta ${n} · tema ${esc(p.tema)} ${est}</p>
+  return `<div class="card" id="c${n}"><p class="qn">Pregunta ${n} · tema ${esc(p.tema)} ${est}</p>
   ${p.ci ? `<div class="ci">Casi nadie la acierta en el oficial: no la repases antes que lo frecuente.</div>` : ''}
   <p class="qt">${esc(p.q)}</p>
   ${p.o.map((o,j)=>{ const l=L[j]; const c = l===K[n] ? 'k' : (l===mi ? 'x' : ''); return `<p class="ans-l ${c}">${l}) ${esc(o)}${l===K[n]?' ✓':''}</p>`; }).join('')}
