@@ -40,6 +40,14 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 .prog.fino{height:6px}.bar{flex-wrap:wrap}.bar .prog{flex-basis:100%;margin:6px 0 0}
 .temas{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:14px;margin-top:10px}.temas .prog{margin:0}
 .link{background:none;border:none;color:var(--mute);text-decoration:underline;min-height:40px;padding:6px 0;font-weight:500}
+.motiva .termo{position:relative;height:22px;border-radius:11px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.motiva .termo>i{position:absolute;top:0;bottom:0;left:0;background:var(--ok);border-radius:11px 0 0 11px;transition:width .6s}
+.motiva .termo>b{position:absolute;top:0;bottom:0;background:var(--brasa);transition:width .6s}
+.motiva .ejes{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.motiva .big{font-size:22px;font-weight:700;margin:0}
+.casillas{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px;margin-top:8px}
+.casillas span{aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;border:1px solid var(--line)}
+.anillo{display:flex;gap:14px;align-items:center}
 </style>
 </head>
 <body>
@@ -5419,6 +5427,70 @@ function porTema(){ const m = new Map();
 function progresoHTML(){ const pt = porTema(), total = pt.reduce((a, e) => a + e.total, 0), vistas = pt.reduce((a, e) => a + e.vistas, 0);
   return `<p class="small" style="margin:0"><b>Esta semana:</b> ${vistas} de ${total} hechos vistos</p>${pbar(vistas / (total || 1))}
   <div class="temas">${pt.map(e => `<span>Tema ${esc(String(e.tema).replace(/\D+$/, ''))}</span>${pbar(e.vistas / (e.total || 1), true)}<span class="mute">${e.vistas}/${e.total}</span>`).join('')}</div>`; }
+/* ---- Sensación de progreso (modo prueba de Jorge, 15-dic; hilo «Definir el progreso y la motivación del alumno»;
+   análisis en la carpeta del proyecto analisis/progreso-motivacion-2026-12-15.md). Solo con ?prueba=1 o si DATA.motiva incluye
+   al usuario; a Kevin y Juanma no les cambia nada hasta que Jorge lo decida.
+   1) Termómetro: de su nota de partida (S1) a la línea del corte. Se rellena con «preguntas ganadas» =
+      Σ por hecho aprendido en Cunda (el que NO sabía a la primera) de peso del hecho × recuerdo que FSRS prevé hoy.
+      Peso [S]: capa «ya salió» ≈ 0,03 preguntas por tarjeta (retroprueba: 907 tarjetas ≈ 27 de cada 100), capa 2 ≈ 0,012.
+      Larga (sin escribir) a mitad. Lo que ya sabía no suma: ya está en la nota del S1. 1 pregunta ≈ 0,1 de nota.
+      Generoso al principio (recuerdo previsto, no asegurado a 7 días); se corregirá con cada simulacro (pendiente: S2+).
+   2) 45 casillas del temario: intensidad = Σ recuerdo previsto de sus tarjetas / tarjetas del tema (ya sabidas incluidas).
+   3) Anillo del día: minutos de hoy frente a su tope; racha de días (el domingo no la rompe). */
+const MOTIVA = PRUEBA || (DATA.motiva || []).includes(U);
+const CORTE = 7.05, PESO = {1: 0.03, 2: 0.012, 3: 0.012}, PREG_NOTA = 0.1;
+const S1C = (s => { try{ return JSON.parse(Array.from(decodeURIComponent(escape(atob(s)))).reverse().join('')); }catch(e){ return null; } })('fV0iNTQiLCI0NCIsIjQ0IiwiMzQiLCIyNCIsIjI0IiwiMTQiLCIxNCIsIjA0IiwiMDQiLCI5MyIsIjgzIiwiNzMiLCI3MyIsIjYzIiwiNTMiLCI1MyIsIjQzIiwiMzMiLCIyMyIsIjEzIiwiMDMiLCIzMiIsIjMyIiwiMzIiLCI5MiIsIjgyIiwiODIiLCI3MiIsIjYyIiwiNjIiLCI1MiIsIjUyIiwiNTIiLCI0MiIsIjMyIiwiMjIiLCIxMiIsIjEyIiwiMTIiLCIwMiIsIjkxIiwiOTEiLCI3MSIsIjYxIiwiNjEiLCI2MSIsIjYxIiwiNjEiLCI2MSIsIjgxIiwiODEiLCI1MSIsIjUxIiwiNDEiLCI0MSIsIjQxIiwiNDEiLCIzMSIsIjIxIiwiMjEiLCIyMSIsIjExIiwiOCIsIjgiLCI4IiwiOCIsIjgiLCI4IiwiOCIsIjgiLCI4IiwiOCIsIjgiLCI4IiwiMDEiLCI5IiwiOSIsIjkiLCI5IiwiOSIsIjciLCI3IiwiNyIsIjYiLCI1IiwiNSIsIjQiLCI0IiwiMyIsIjMiLCIzIiwiMyIsIjMiLCIzIiwiMiIsIjIiLCIyIiwiMiIsIjEiWzoidCIsImFhY2JjYWJiY2NiYWNiYWFjYmNhYmJhY2FjYmNhYmNiYWNiYWNiYWNiYWNiYWNiYWNhY2FjYmNhY2JhYWFiYWNiYmJiY2JjYmFjYWFjYmFjYmFjYmFjYmFjYWJjYWJjYWJjYWIiOiJrIns=');
+function notaS1(){ try{ const x = JSON.parse(localStorage.getItem(SIM1)); if(!x || x.fase !== 'fin' || !x.resp || !S1C) return null;
+  let a = 0, e = 0; for(let n = 1; n <= 100; n++){ const r = x.resp[n]; if(!r) continue; r === S1C.k[n - 1] ? a++ : e++; }
+  return Math.max(0, (a - e / 2) * 10 / 100); }catch(e){ return null; } }
+function recuerdo(id, ahora){ const c = carta(id); if(!c) return 0; try{ return Math.max(0, Math.min(1, sched.retrievability(c, ahora, false))); }catch(e){ return 0; } }
+function ganadas(ahora = new Date()){ let g = 0; const P = S.primera || {};
+  for(const id in S.tarjetas){ const t = POR_ID[id]; if(!t || S.retiradas[id] || P[id] === 1) continue;
+    g += (PESO[t.capa] || 0.012) * (t.tipo === 'larga' ? 0.5 : 1) * (P[id] === 0 ? 1 : 0.5) * recuerdo(id, ahora); }
+  return g; }
+function racha(){ const d = (S.diasEstudio || []).slice(); if(!d.length) return 0; let n = 0, f = new Date(hoy() + 'T12:00:00');
+  if(d[d.length - 1] !== hoy()) f.setDate(f.getDate() - 1);
+  for(let i = 0; i < 400; i++){ const k = hoy(f); if(d.includes(k)) n++; else if(f.getDay() !== 0) break; f.setDate(f.getDate() - 1); }
+  return n; }
+function anilloSVG(fr){ const r = 26, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, fr));
+  return `<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--line)" stroke-width="8"/>
+  <circle cx="32" cy="32" r="${r}" fill="none" stroke="${f >= 1 ? 'var(--ok)' : 'var(--brasa)'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" transform="rotate(-90 32 32)"/>
+  ${f >= 1 ? '<path d="M22 33l7 7 13-15" fill="none" stroke="var(--ok)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`; }
+function motivaHTML(){
+  const ahora = new Date(), g = ganadas(ahora), f = hoy();
+  if(!S.motHoy || S.motHoy.fecha !== f){ S.motHoy = {fecha: f, ini: g}; save(); }
+  const ns1 = notaS1(), base = ns1 ?? 5, falta = Math.max(0.5, CORTE - base), pregFalta = falta / PREG_NOTA;
+  const gHoy = Math.max(0, g - S.motHoy.ini), fTot = Math.min(1, g / pregFalta), fHoy = Math.min(fTot, gHoy / pregFalta);
+  const nota = base + g * PREG_NOTA, fmt = (x, d = 1) => x.toLocaleString('es-ES', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const resto = g - Math.floor(g), hechosPreg = Math.round(1 / PESO[1]), hechosHechos = Math.round(resto * hechosPreg);
+  const min = Math.round((S.dia.fecha === f ? (S.dia.seg || 0) : 0) / 60), ra = racha();
+  const apr = S.dia.fecha === f ? (S.dia.aprendidas || []).length : 0, sab = S.dia.fecha === f ? (S.dia.yaSabia || []).length : 0;
+  const temas = []; const m = new Map(), numT = k => parseFloat(k) + (/b$/.test(k) ? 0.5 : 0);
+  for(const t of DATA.tarjetas){ if(S.retiradas[t.id]) continue; const k = String(t.tema); if(!m.has(k)){ m.set(k, {k, tot: 0, r: 0}); temas.push(m.get(k)); }
+    const e = m.get(k); e.tot++; if(S.tarjetas[t.id]) e.r += recuerdo(t.id, ahora); }
+  temas.sort((x, y) => numT(x.k) - numT(y.k));
+  const casilla = e => { const x = e.r / (e.tot || 1), a = x <= 0 ? 0 : 0.15 + 0.85 * x;
+    return `<span title="Tema ${esc(e.k)}: ${Math.round(100 * x)} %" style="background:color-mix(in srgb, var(--ok) ${Math.round(100 * a)}%, transparent);color:${a > 0.55 ? 'var(--bg)' : 'var(--ink)'}">${esc(e.k.replace(/\D+$/, '') + (/b$/.test(e.k) ? 'b' : ''))}</span>`; };
+  return `<div class="box motiva">
+    <p class="small mute" style="margin:0">Hacia el aprobado${ns1 == null ? ' · sin simulacro 1 en este dispositivo: parto de un 5' : ''}</p>
+    <p class="big">≈ ${fmt(nota, 2)} <span class="small mute" style="font-weight:500">si el examen fuera hoy</span></p>
+    <div class="termo" role="img" aria-label="De ${fmt(base)} al corte ${fmt(CORTE)}: llevas ${Math.round(100 * fTot)} %"><i style="width:${100 * (fTot - fHoy)}%"></i><b style="left:${100 * (fTot - fHoy)}%;width:${100 * fHoy}%"></b></div>
+    <div class="ejes"><span>${fmt(base, 2)} · ${ns1 == null ? 'partida' : 'tu S1'}</span><span><b style="color:var(--ink)">${fmt(CORTE, 2)} · corte</b></span></div>
+    <p style="margin:10px 0 0">${gHoy >= 0.05 ? `<b style="color:var(--brasa)">Hoy has ganado ≈ ${fmt(gHoy)} pregunta${Math.round(gHoy * 10) === 10 ? '' : 's'} del examen.</b> ` : ''}Llevas ≈ ${fmt(g)}; te faltan ≈ ${fmt(Math.max(0, pregFalta - g))} para el corte.</p>
+    <p class="small" style="margin:10px 0 2px"><b>Tu próxima pregunta del examen:</b> ${hechosHechos} de ${hechosPreg} hechos <span class="mute">(cada ~${hechosPreg} hechos de los que ya han caído que aprendes y recuerdas = 1 pregunta más)</span></p>${pbar(resto)}
+    ${apr || sab ? `<p class="small" style="margin:4px 0 0">Hoy: <b>${apr}</b> hecho${apr === 1 ? '' : 's'} aprendido${apr === 1 ? '' : 's'} en Cunda · ya sabías ${sab}.</p>` : ''}
+    <p class="small mute" style="margin:4px 0 0">Cuenta lo que Cunda te ha enseñado y que aún recuerdas, según los hechos que caen en el examen. Se ajusta con cada simulacro.</p>
+  </div>
+  <div class="box"><div class="anillo">${anilloSVG(min / MIN_DIA)}<div><p style="margin:0"><b>${min} de ${MIN_DIA} min</b> hoy</p>
+    <p class="small mute" style="margin:0">${ra ? `Racha: <b style="color:var(--ink)">${ra} día${ra > 1 ? 's' : ''}</b> · el domingo no la rompe` : 'Empieza tu racha hoy'}</p></div></div></div>
+  <div class="box"><p class="small" style="margin:0"><b>El temario</b> <span class="mute">· cada casilla se ilumina con lo que recuerdas de ese tema</span></p>
+    <div class="casillas">${temas.map(casilla).join('')}</div></div>`; }
+function apuntaMotiva(a, t, r){   // qué sabía a la primera y qué ha aprendido hoy (solo respuestas escritas; larga: su nota)
+  const ok = a.agotado ? false : a.comprobar ? !!(a.coincide || a.otrasPalabras) && !!String(a.escrita || '').trim() : r >= 3;
+  S.primera = S.primera || {};
+  if(a.nueva){ S.primera[a.id] = ok ? 1 : 0; if(ok) S.dia.yaSabia = (S.dia.yaSabia || []).concat(a.id); }
+  else if(ok && S.primera[a.id] === 0 && !(S.dia.aprendidas || []).includes(a.id) && (S.dia.nuevasIds || []).includes(a.id)) S.dia.aprendidas = (S.dia.aprendidas || []).concat(a.id);
+  S.dia.seg = (S.dia.seg || 0) + Math.min(120, Math.round((Date.now() - a.t0) / 1000)); }
 function barraPrueba(){   // modo prueba de Jorge [14-dic]
   if(document.getElementById('aviso-prueba')) return; const dias = +localStorage.getItem(PKEY_DIAS) || 0, u = encodeURIComponent(U);
   const b = 'font:600 13px Onest,sans-serif;min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer';
@@ -5446,7 +5518,7 @@ function inicio(){
   ${n ? `<p class="mute small" style="margin:6px 0 0">Cunda te para ${DESCANSO_MIN} minutos cada ${BLOQUE_MIN} de estudio.</p>` : ''}</div>
   ${n ? `<div class="row"><button class="primary" id="go">Empezar</button></div>
   <p class="mute small">Cada tarjeta esconde un dato. Intenta recordarlo, mira la respuesta y marca si lo sabías.</p>` : '<p><b>Hoy ya está.</b> Vuelve mañana.</p>' + masHTML()}
-  <div class="box">${progresoHTML()}</div>`;
+  ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}`;
   $('#go') && ($('#go').onclick = () => empezar());
   $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
 }
@@ -5548,7 +5620,7 @@ function calificar(r){
   if(!a.nueva){ S.seg = (S.seg || []).concat(Math.min(120, Math.round((Date.now() - a.t0) / 1000))).slice(-100); }   // segundos por repaso: dan el tope
   if(antes.state === 2){ S.reg = (S.reg || []).filter(x => x.f >= S.diasEstudio[Math.max(0, S.diasEstudio.length - 7)]);   // repasos de tarjetas ya aprendidas, últimos 7 días de estudio
     S.reg.push({f: S.dia.fecha, j: (antes.scheduled_days || 0) < 21 ? 1 : 0, ok: r >= 2 ? 1 : 0}); }
-  save();
+  apuntaMotiva(a, t, r); save();
   ses.hechas++; ses.pos++; if(r >= 3) ses.sabia++;
   ev('repaso', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema, capa: t.capa, nueva: a.nueva, nota: r,
     seg_hasta_ver: Math.round(segVer * 10) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
@@ -5572,7 +5644,7 @@ function terminar(motivo){
   <div class="box"><p style="margin:0"><b>${ses.hechas}</b> tarjetas en ${dur} min · sabías ${ses.hechas ? Math.round(100 * ses.sabia / ses.hechas) : 0} %.</p>
   <p class="mute small" style="margin:6px 0 0">${venc.length + nuevas.length ? `Quedan ${venc.length + nuevas.length} para hoy.` : 'Hoy no queda nada.'}</p></div>
   ${venc.length + nuevas.length ? '' : masHTML()}
-  <div class="box">${progresoHTML()}</div>
+  ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}
   <div class="row"><button class="primary" id="otra">Volver</button></div>`;
   ses = null; $('#otra').onclick = inicio; $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
 }
