@@ -43,7 +43,6 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 .motiva .termo{position:relative;height:22px;border-radius:11px;background:var(--line);overflow:hidden;margin:8px 0 4px}
 .motiva .termo>i{position:absolute;top:0;bottom:0;left:0;background:var(--ok);border-radius:11px 0 0 11px;transition:width .6s}
 .motiva .termo>b{position:absolute;top:0;bottom:0;background:var(--brasa);transition:width .6s}
-.motiva .ejes{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 .motiva .big{font-size:22px;font-weight:700;margin:0}
 .casillas{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px;margin-top:8px}
 .casillas span{aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;border:1px solid var(--line)}
@@ -5430,24 +5429,24 @@ function progresoHTML(){ const pt = porTema(), total = pt.reduce((a, e) => a + e
 /* ---- Sensación de progreso (modo prueba de Jorge, 15-dic; hilo «Definir el progreso y la motivación del alumno»;
    análisis en la carpeta del proyecto analisis/progreso-motivacion-2026-12-15.md). Solo con ?prueba=1 o si DATA.motiva incluye
    al usuario; a Kevin y Juanma no les cambia nada hasta que Jorge lo decida.
-   1) Termómetro: de su nota de partida (S1) a la línea del corte. Se rellena con «preguntas ganadas» =
-      Σ por hecho aprendido en Cunda (el que NO sabía a la primera) de peso del hecho × recuerdo que FSRS prevé hoy.
-      Peso [S]: capa «ya salió» ≈ 0,03 preguntas por tarjeta (retroprueba: 907 tarjetas ≈ 27 de cada 100), capa 2 ≈ 0,012.
-      Larga (sin escribir) a mitad. Lo que ya sabía no suma: ya está en la nota del S1. 1 pregunta ≈ 0,1 de nota.
-      Generoso al principio (recuerdo previsto, no asegurado a 7 días); se corregirá con cada simulacro (pendiente: S2+).
-   2) 45 casillas del temario: intensidad = Σ recuerdo previsto de sus tarjetas / tarjetas del tema (ya sabidas incluidas).
-   3) Anillo del día: minutos de hoy frente a su tope; racha de días (el domingo no la rompe). */
+   [J, 15-dic 20:43] Sin nota ni «si el examen fuera hoy»: el S1-S4 miden la capa «ya salió», no el examen real.
+   1) Barra: «dominas ≈ X de ~27 preguntas por examen que cubre lo que ya ha caído». X = Σ por tarjeta vista de
+      peso × recuerdo que FSRS prevé hoy. Peso [S, retroprueba sobre oficiales reales]: capa «ya salió» ≈ 0,03 preguntas por
+      tarjeta (907 tarjetas ≈ 27 de cada 100), capa 2 ≈ 0,012; larga (sin escribir) a mitad. Lo que ya sabía cuenta (es suyo:
+      parte rellena desde el principio); lo aprendido hoy, en otro color. Aparte: cuánto le ha enseñado Cunda (lo que NO sabía a la primera).
+   2) «Tu próxima pregunta del examen: X de 33 hechos».
+   3) Anillo del día: minutos de hoy frente a su tope; racha (el domingo no la rompe).
+   4) 45 casillas del temario: intensidad = Σ recuerdo previsto de sus tarjetas / tarjetas del tema. */
 const MOTIVA = PRUEBA || (DATA.motiva || []).includes(U);
-const CORTE = 7.05, PESO = {1: 0.03, 2: 0.012, 3: 0.012}, PREG_NOTA = 0.1;
-const S1C = (s => { try{ return JSON.parse(Array.from(decodeURIComponent(escape(atob(s)))).reverse().join('')); }catch(e){ return null; } })('fV0iNTQiLCI0NCIsIjQ0IiwiMzQiLCIyNCIsIjI0IiwiMTQiLCIxNCIsIjA0IiwiMDQiLCI5MyIsIjgzIiwiNzMiLCI3MyIsIjYzIiwiNTMiLCI1MyIsIjQzIiwiMzMiLCIyMyIsIjEzIiwiMDMiLCIzMiIsIjMyIiwiMzIiLCI5MiIsIjgyIiwiODIiLCI3MiIsIjYyIiwiNjIiLCI1MiIsIjUyIiwiNTIiLCI0MiIsIjMyIiwiMjIiLCIxMiIsIjEyIiwiMTIiLCIwMiIsIjkxIiwiOTEiLCI3MSIsIjYxIiwiNjEiLCI2MSIsIjYxIiwiNjEiLCI2MSIsIjgxIiwiODEiLCI1MSIsIjUxIiwiNDEiLCI0MSIsIjQxIiwiNDEiLCIzMSIsIjIxIiwiMjEiLCIyMSIsIjExIiwiOCIsIjgiLCI4IiwiOCIsIjgiLCI4IiwiOCIsIjgiLCI4IiwiOCIsIjgiLCI4IiwiMDEiLCI5IiwiOSIsIjkiLCI5IiwiOSIsIjciLCI3IiwiNyIsIjYiLCI1IiwiNSIsIjQiLCI0IiwiMyIsIjMiLCIzIiwiMyIsIjMiLCIzIiwiMiIsIjIiLCIyIiwiMiIsIjEiWzoidCIsImFhY2JjYWJiY2NiYWNiYWFjYmNhYmJhY2FjYmNhYmNiYWNiYWNiYWNiYWNiYWNiYWNhY2FjYmNhY2JhYWFiYWNiYmJiY2JjYmFjYWFjYmFjYmFjYmFjYmFjYWJjYWJjYWJjYWIiOiJrIns=');
-function notaS1(){ try{ const x = JSON.parse(localStorage.getItem(SIM1)); if(!x || x.fase !== 'fin' || !x.resp || !S1C) return null;
-  let a = 0, e = 0; for(let n = 1; n <= 100; n++){ const r = x.resp[n]; if(!r) continue; r === S1C.k[n - 1] ? a++ : e++; }
-  return Math.max(0, (a - e / 2) * 10 / 100); }catch(e){ return null; } }
+const PESO = {1: 0.03, 2: 0.012, 3: 0.012};
+const pesoT = t => (PESO[t.capa] || 0.012) * (t.tipo === 'larga' ? 0.5 : 1);
 function recuerdo(id, ahora){ const c = carta(id); if(!c) return 0; try{ return Math.max(0, Math.min(1, sched.retrievability(c, ahora, false))); }catch(e){ return 0; } }
-function ganadas(ahora = new Date()){ let g = 0; const P = S.primera || {};
-  for(const id in S.tarjetas){ const t = POR_ID[id]; if(!t || S.retiradas[id] || P[id] === 1) continue;
-    g += (PESO[t.capa] || 0.012) * (t.tipo === 'larga' ? 0.5 : 1) * (P[id] === 0 ? 1 : 0.5) * recuerdo(id, ahora); }
-  return g; }
+function dominas(ahora = new Date()){ let tot = 0, ens = 0; const P = S.primera || {};
+  for(const id in S.tarjetas){ const t = POR_ID[id]; if(!t || S.retiradas[id]) continue; const x = pesoT(t) * recuerdo(id, ahora);
+    tot += x; if(P[id] === 0) ens += x; }
+  return {tot, ens}; }
+const ganadas = (ahora = new Date()) => dominas(ahora).ens;
+const techo = () => DATA.tarjetas.reduce((a, t) => a + (S.retiradas[t.id] ? 0 : pesoT(t)), 0);
 function racha(){ const d = (S.diasEstudio || []).slice(); if(!d.length) return 0; let n = 0, f = new Date(hoy() + 'T12:00:00');
   if(d[d.length - 1] !== hoy()) f.setDate(f.getDate() - 1);
   for(let i = 0; i < 400; i++){ const k = hoy(f); if(d.includes(k)) n++; else if(f.getDay() !== 0) break; f.setDate(f.getDate() - 1); }
@@ -5457,12 +5456,11 @@ function anilloSVG(fr){ const r = 26, c = 2 * Math.PI * r, f = Math.max(0, Math.
   <circle cx="32" cy="32" r="${r}" fill="none" stroke="${f >= 1 ? 'var(--ok)' : 'var(--brasa)'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" transform="rotate(-90 32 32)"/>
   ${f >= 1 ? '<path d="M22 33l7 7 13-15" fill="none" stroke="var(--ok)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`; }
 function motivaHTML(){
-  const ahora = new Date(), g = ganadas(ahora), f = hoy();
-  if(!S.motHoy || S.motHoy.fecha !== f){ S.motHoy = {fecha: f, ini: g}; save(); }
-  const ns1 = notaS1(), base = ns1 ?? 5, falta = Math.max(0.5, CORTE - base), pregFalta = falta / PREG_NOTA;
-  const gHoy = Math.max(0, g - S.motHoy.ini), fTot = Math.min(1, g / pregFalta), fHoy = Math.min(fTot, gHoy / pregFalta);
-  const nota = base + g * PREG_NOTA, fmt = (x, d = 1) => x.toLocaleString('es-ES', {minimumFractionDigits: d, maximumFractionDigits: d});
-  const resto = g - Math.floor(g), hechosPreg = Math.round(1 / PESO[1]), hechosHechos = Math.round(resto * hechosPreg);
+  const ahora = new Date(), {tot, ens} = dominas(ahora), f = hoy(), T = techo();
+  if(!S.motHoy || S.motHoy.fecha !== f){ S.motHoy = {fecha: f, ini: tot}; save(); }
+  const gHoy = Math.max(0, tot - S.motHoy.ini), fTot = Math.min(1, tot / (T || 1)), fHoy = Math.min(fTot, gHoy / (T || 1));
+  const fmt = (x, d = 1) => x.toLocaleString('es-ES', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const resto = tot - Math.floor(tot), hechosPreg = Math.round(1 / PESO[1]), hechosHechos = Math.round(resto * hechosPreg);
   const min = Math.round((S.dia.fecha === f ? (S.dia.seg || 0) : 0) / 60), ra = racha();
   const apr = S.dia.fecha === f ? (S.dia.aprendidas || []).length : 0, sab = S.dia.fecha === f ? (S.dia.yaSabia || []).length : 0;
   const temas = []; const m = new Map(), numT = k => parseFloat(k) + (/b$/.test(k) ? 0.5 : 0);
@@ -5472,14 +5470,13 @@ function motivaHTML(){
   const casilla = e => { const x = e.r / (e.tot || 1), a = x <= 0 ? 0 : 0.15 + 0.85 * x;
     return `<span title="Tema ${esc(e.k)}: ${Math.round(100 * x)} %" style="background:color-mix(in srgb, var(--ok) ${Math.round(100 * a)}%, transparent);color:${a > 0.55 ? 'var(--bg)' : 'var(--ink)'}">${esc(e.k.replace(/\D+$/, '') + (/b$/.test(e.k) ? 'b' : ''))}</span>`; };
   return `<div class="box motiva">
-    <p class="small mute" style="margin:0">Hacia el aprobado${ns1 == null ? ' · sin simulacro 1 en este dispositivo: parto de un 5' : ''}</p>
-    <p class="big">≈ ${fmt(nota, 2)} <span class="small mute" style="font-weight:500">si el examen fuera hoy</span></p>
-    <div class="termo" role="img" aria-label="De ${fmt(base)} al corte ${fmt(CORTE)}: llevas ${Math.round(100 * fTot)} %"><i style="width:${100 * (fTot - fHoy)}%"></i><b style="left:${100 * (fTot - fHoy)}%;width:${100 * fHoy}%"></b></div>
-    <div class="ejes"><span>${fmt(base, 2)} · ${ns1 == null ? 'partida' : 'tu S1'}</span><span><b style="color:var(--ink)">${fmt(CORTE, 2)} · corte</b></span></div>
-    <p style="margin:10px 0 0">${gHoy >= 0.05 ? `<b style="color:var(--brasa)">Hoy has ganado ≈ ${fmt(gHoy)} pregunta${Math.round(gHoy * 10) === 10 ? '' : 's'} del examen.</b> ` : ''}Llevas ≈ ${fmt(g)}; te faltan ≈ ${fmt(Math.max(0, pregFalta - g))} para el corte.</p>
-    <p class="small" style="margin:10px 0 2px"><b>Tu próxima pregunta del examen:</b> ${hechosHechos} de ${hechosPreg} hechos <span class="mute">(cada ~${hechosPreg} hechos de los que ya han caído que aprendes y recuerdas = 1 pregunta más)</span></p>${pbar(resto)}
-    ${apr || sab ? `<p class="small" style="margin:4px 0 0">Hoy: <b>${apr}</b> hecho${apr === 1 ? '' : 's'} aprendido${apr === 1 ? '' : 's'} en Cunda · ya sabías ${sab}.</p>` : ''}
-    <p class="small mute" style="margin:4px 0 0">Cuenta lo que Cunda te ha enseñado y que aún recuerdas, según los hechos que caen en el examen. Se ajusta con cada simulacro.</p>
+    <p class="small mute" style="margin:0">Lo que ya ha caído en los oficiales cubre ~${Math.round(T)} preguntas de cada examen</p>
+    <p class="big">Dominas ≈ ${fmt(tot)} <span class="small mute" style="font-weight:500">de ${Math.round(T)}</span></p>
+    <div class="termo" role="img" aria-label="Dominas ${fmt(tot)} de ${Math.round(T)} preguntas"><i style="width:${100 * (fTot - fHoy)}%"></i><b style="left:${100 * (fTot - fHoy)}%;width:${100 * fHoy}%"></b></div>
+    <p style="margin:10px 0 0">${gHoy >= 0.05 ? `<b style="color:var(--brasa)">Hoy: +${fmt(gHoy)} pregunta${Math.round(gHoy * 10) === 10 ? '' : 's'}.</b> ` : ''}De todo lo que dominas, Cunda te ha enseñado ≈ ${fmt(ens)} (lo demás ya lo sabías).</p>
+    <p class="small" style="margin:10px 0 2px"><b>Tu próxima pregunta del examen:</b> ${hechosHechos} de ${hechosPreg} hechos <span class="mute">(cada ~${hechosPreg} hechos de los que ya han caído que dominas = 1 pregunta más)</span></p>${pbar(resto)}
+    ${apr || sab ? `<p class="small" style="margin:6px 0 0">Hoy: <b>${apr}</b> hecho${apr === 1 ? '' : 's'} aprendido${apr === 1 ? '' : 's'} en Cunda · ya sabías ${sab}.</p>` : ''}
+    <p class="small mute" style="margin:4px 0 0">Cuenta lo que recuerdas hoy de lo que ya ha caído en los exámenes oficiales. No es tu nota: es la parte del examen que ya tienes cubierta.</p>
   </div>
   <div class="box"><div class="anillo">${anilloSVG(min / MIN_DIA)}<div><p style="margin:0"><b>${min} de ${MIN_DIA} min</b> hoy</p>
     <p class="small mute" style="margin:0">${ra ? `Racha: <b style="color:var(--ink)">${ra} día${ra > 1 ? 's' : ''}</b> · el domingo no la rompe` : 'Empieza tu racha hoy'}</p></div></div></div>
