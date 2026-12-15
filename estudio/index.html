@@ -5512,16 +5512,21 @@ function mostrar(){
   const repinta = a.otrasPalabras && a.tMostrar0; a.tMostrar = repinta ? a.tMostrar0 : Date.now(); a.tMostrar0 = a.tMostrar;
   if(a.comprobar && !repinta) a.escrita = ($('#esc') || {}).value || '';
   if(a.comprobar){ const c = [t.respuesta].concat(t.acepta || []).map(r => cotejo(a.escrita, r)).sort((x, y) => y.ok - x.ok || y.pct - x.pct)[0]; a.coincide = c.ok; a.coincidePct = c.pct; } else a.coincide = null;   // v2: también las respuestas aceptadas
+  // [J, 15-dic 20:14, hilo «Analizar el feedback de las tarjetas de hoy»] En blanco = «No la sabía», sin elegir: el 15-dic hubo 37
+  // respuestas en blanco puntuadas «Me costó» (Kevin 26, Juanma 11) y FSRS las daba por recordadas.
+  a.blanco = a.comprobar && !a.agotado && !String(a.escrita || '').trim();
+  const sigue = a.agotado || a.blanco;
   app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
   <p class="fr">${frente(t)}</p>
   <p class="resp">${esc(t.respuesta)}</p>
   ${a.agotado ? `<p class="small" style="color:var(--brasa)"><b>⏱ Se acabó el tiempo:</b> cuenta como «No la sabía». Léela bien; volverá pronto.</p>` : ''}
-  ${a.comprobar ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.agotado ? '' : a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
+  ${a.blanco ? `<p class="small" style="color:var(--brasa)"><b>No escribiste nada:</b> cuenta como «No la sabía». Léela bien; volverá pronto.</p>` : ''}
+  ${a.comprobar && !a.blanco ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.agotado ? '' : a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
   ${t.hermano ? `<p class="fila"><b>No confundir con:</b> ${esc(t.hermano)}</p>` : `<p class="fila">${esc(t.fila)}</p>`}
-  ${a.agotado ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
+  ${sigue ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
     <button data-r="1">No la sabía<small>←</small></button><button data-r="2">Me costó<small>↓</small></button>
     ${bloqueada(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>'}</div>`}
-  ${bloqueada(a) && !a.agotado ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
+  ${bloqueada(a) && !sigue ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
   ${t.norma === 'doctrina' ? `<p><button class="link" id="temario">📖 Leer esto en un temario</button></p><div id="temariobox"></div>` : ''}
   <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => calificar(+b.dataset.r));
@@ -5535,7 +5540,7 @@ function mostrar(){
     $('#malok').onclick = () => { S.retiradas[a.id] = true; save(); ev('esto_esta_mal', {tarjeta: a.id, fila_id: t.fila_id, texto: $('#maltxt').value}); ses.hechas++; siguiente(); }; };
 }
 function calificar(r){
-  const a = ses.actual, t = POR_ID[a.id], ahora = new Date(); if(a.agotado) r = 1;   // B11: tiempo agotado = «No la sabía»
+  const a = ses.actual, t = POR_ID[a.id], ahora = new Date(); if(a.agotado || a.blanco) r = 1;   // B11: tiempo agotado = «No la sabía»; en blanco, también (15-dic)
   const segVer = (a.tMostrar - a.t0) / 1000; apuntaTiempo(a, t, r, segVer);
   const antes = carta(a.id) || F.createEmptyCard(ahora);
   const rPrev = S.tarjetas[a.id] ? sched.retrievability(antes, ahora, false) : null;
@@ -5552,7 +5557,7 @@ function calificar(r){
   ses.hechas++; ses.pos++; if(r >= 3) ses.sabia++;
   ev('repaso', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema, capa: t.capa, nueva: a.nueva, nota: r,
     seg_hasta_ver: Math.round(segVer * 10) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
-    comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null, otras_palabras: a.comprobar ? !!a.otrasPalabras : null,
+    comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null, otras_palabras: a.comprobar ? !!a.otrasPalabras : null, en_blanco: !!a.blanco,
     hora_local: ahora.toLocaleTimeString('es-ES', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit'}),
     dia_semana: ahora.toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid', weekday: 'short'}),
     minuto_sesion: Math.round((ahora - ses.ini) / 6000) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
@@ -5580,7 +5585,7 @@ addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.t
   if(e.key === ' ' && !ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){ e.preventDefault(); mostrar(); }
   else if(ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){   // [J, 7-dic] ← no la sabía · ↓ me costó · → la sabía · ↑ fácil (1-4 siguen valiendo)
     const r = {ArrowLeft: 1, ArrowDown: 2, ArrowRight: 3, ArrowUp: 4, '1': 1, '2': 2, '3': 3, '4': 4}[e.key];
-    if(ses.actual.agotado){ if((r || e.key === ' ' || e.key === 'Enter') && Date.now() - ses.actual.tMostrar > 800){   // margen: que una tecla de lo que escribía no la pase sin leerla
+    if(ses.actual.agotado || ses.actual.blanco){ if((r || e.key === ' ' || e.key === 'Enter') && Date.now() - ses.actual.tMostrar > 800){   // margen: que una tecla de lo que escribía no la pase sin leerla
       e.preventDefault(); calificar(1); } }
     else if(r && !(r >= 3 && bloqueada(ses.actual))){ e.preventDefault(); calificar(r); } } });
 inicio(); enviar();
