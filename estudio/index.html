@@ -40,6 +40,15 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 .prog.fino{height:6px}.bar{flex-wrap:wrap}.bar .prog{flex-basis:100%;margin:6px 0 0}
 .temas{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:14px;margin-top:10px}.temas .prog{margin:0}
 .link{background:none;border:none;color:var(--mute);text-decoration:underline;min-height:40px;padding:6px 0;font-weight:500}
+.motiva .termo{position:relative;height:22px;border-radius:11px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.motiva .termo>i{position:absolute;top:0;bottom:0;left:0;background:var(--ok);border-radius:11px 0 0 11px;transition:width .6s}
+.motiva .termo>b{position:absolute;top:0;bottom:0;background:var(--brasa);transition:width .6s}
+.motiva .big{font-size:22px;font-weight:700;margin:0}
+.temas-det{margin-top:10px}.temas-det summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.temas-det summary::before{content:'▸';margin-right:8px}.temas-det[open] summary::before{content:'▾'}
+.fila-tema{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.fila-tema .pct{font-weight:700}.fila-tema .termo{grid-column:1/-1}
+.anillo{display:flex;gap:14px;align-items:center}
 </style>
 </head>
 <body>
@@ -5419,6 +5428,58 @@ function porTema(){ const m = new Map();
 function progresoHTML(){ const pt = porTema(), total = pt.reduce((a, e) => a + e.total, 0), vistas = pt.reduce((a, e) => a + e.vistas, 0);
   return `<p class="small" style="margin:0"><b>Esta semana:</b> ${vistas} de ${total} hechos vistos</p>${pbar(vistas / (total || 1))}
   <div class="temas">${pt.map(e => `<span>Tema ${esc(String(e.tema).replace(/\D+$/, ''))}</span>${pbar(e.vistas / (e.total || 1), true)}<span class="mute">${e.vistas}/${e.total}</span>`).join('')}</div>`; }
+/* ---- Sensación de progreso (modo prueba de Jorge, 15-dic; hilo «Definir el progreso y la motivación del alumno»;
+   análisis en la carpeta del proyecto analisis/progreso-motivacion-2026-12-15.md). Solo con ?prueba=1 o si DATA.motiva incluye
+   al usuario; a Kevin y Juanma no les cambia nada hasta que Jorge lo decida.
+   [J, 15-dic 20:43] Sin nota ni «si el examen fuera hoy» (el S1-S4 mide la capa «ya salió»). [J, 15-dic 21:20] Ni «dominas X de 27»:
+   una barra con el % del temario que se despliega en una barra por tema.
+   % de un tema = Σ recuerdo que FSRS prevé hoy de sus tarjetas ÷ tarjetas del tema (lo no visto cuenta 0; lo ya sabido cuenta).
+   % del temario = lo mismo sobre todas las tarjetas. Lo ganado hoy va en otro color. Aparte, el anillo del día y la racha. */
+const MOTIVA = PRUEBA || (DATA.motiva || []).includes(U);
+function recuerdo(id, ahora){ const c = carta(id); if(!c) return 0; try{ return Math.max(0, Math.min(1, sched.retrievability(c, ahora, false))); }catch(e){ return 0; } }
+const numT = k => parseFloat(k) + (/b$/.test(k) ? 0.5 : 0);
+function temario(ahora = new Date()){   // {tot, r, temas:[{k, nombre, tot, r, vistas}]}
+  const m = new Map(); let tot = 0, r = 0;
+  for(const t of DATA.tarjetas){ if(S.retiradas[t.id]) continue; const k = String(t.tema);
+    if(!m.has(k)) m.set(k, {k, nombre: t.tema_corto || '', tot: 0, r: 0, vistas: 0}); const e = m.get(k), x = S.tarjetas[t.id] ? recuerdo(t.id, ahora) : 0;
+    e.tot++; e.r += x; if(S.tarjetas[t.id]) e.vistas++; tot++; r += x; }
+  return {tot, r, temas: [...m.values()].sort((a, b) => numT(a.k) - numT(b.k))}; }
+function racha(){ const d = (S.diasEstudio || []).slice(); if(!d.length) return 0; let n = 0, f = new Date(hoy() + 'T12:00:00');
+  if(d[d.length - 1] !== hoy()) f.setDate(f.getDate() - 1);
+  for(let i = 0; i < 400; i++){ const k = hoy(f); if(d.includes(k)) n++; else if(f.getDay() !== 0) break; f.setDate(f.getDate() - 1); }
+  return n; }
+function anilloSVG(fr){ const r = 26, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, fr));
+  return `<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--line)" stroke-width="8"/>
+  <circle cx="32" cy="32" r="${r}" fill="none" stroke="${f >= 1 ? 'var(--ok)' : 'var(--brasa)'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" transform="rotate(-90 32 32)"/>
+  ${f >= 1 ? '<path d="M22 33l7 7 13-15" fill="none" stroke="var(--ok)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`; }
+function barraDoble(f, fHoy, alto){ const a = Math.max(0, Math.min(1, f)), h = Math.max(0, Math.min(a, fHoy));
+  return `<div class="termo"${alto ? '' : ' style="height:10px;margin:0"'}><i style="width:${100 * (a - h)}%"></i><b style="left:${100 * (a - h)}%;width:${100 * h}%"></b></div>`; }
+const pct = x => { const v = 100 * x; return (v > 0 && v < 1 ? v.toLocaleString('es-ES', {maximumFractionDigits: 1}) : Math.round(v)) + ' %'; };
+function motivaHTML(){
+  const ahora = new Date(), T = temario(ahora), f = hoy();
+  if(!S.motHoy || S.motHoy.fecha !== f || !S.motHoy.temas){ S.motHoy = {fecha: f, ini: T.r, temas: Object.fromEntries(T.temas.map(e => [e.k, e.r]))}; save(); }
+  const fTot = T.r / (T.tot || 1), fHoy = Math.max(0, T.r - S.motHoy.ini) / (T.tot || 1);
+  const min = Math.round((S.dia.fecha === f ? (S.dia.seg || 0) : 0) / 60), ra = racha();
+  const apr = S.dia.fecha === f ? (S.dia.aprendidas || []).length : 0, sab = S.dia.fecha === f ? (S.dia.yaSabia || []).length : 0;
+  const fila = e => { const x = e.r / (e.tot || 1), h = Math.max(0, e.r - (S.motHoy.temas[e.k] || 0)) / (e.tot || 1);
+    return `<div class="fila-tema"><span><b>Tema ${esc(e.k)}</b> <span class="mute">${esc(e.nombre)}</span></span><span class="pct">${pct(x)}</span>
+      ${barraDoble(x, h)}<span class="small mute" style="grid-column:1/-1">${e.vistas ? `${e.vistas} de ${e.tot} hechos vistos${h > 0 ? ` · <b style="color:var(--brasa)">hoy +${pct(h)}</b>` : ''}` : `${e.tot} hechos · aún sin empezar`}</span></div>`; };
+  return `<div class="box motiva">
+    <p class="small mute" style="margin:0">Tu temario: lo que ya ha caído en los oficiales</p>
+    <p class="big">${pct(fTot)}${fHoy > 0 ? ` <span class="small" style="color:var(--brasa);font-weight:600">hoy +${pct(fHoy)}</span>` : ''}</p>
+    ${barraDoble(fTot, fHoy, true)}
+    ${apr || sab ? `<p class="small" style="margin:6px 0 0">Hoy: <b>${apr}</b> hecho${apr === 1 ? '' : 's'} aprendido${apr === 1 ? '' : 's'} en Cunda · ya sabías ${sab}.</p>` : ''}
+    <details class="temas-det"><summary>Ver cada tema</summary>${T.temas.map(fila).join('')}</details>
+    <p class="small mute" style="margin:8px 0 0">El % de cada tema es cuánto de sus hechos recuerdas hoy, según tus respuestas escritas. Baja si no repasas y sube al repasar.</p>
+  </div>
+  <div class="box"><div class="anillo">${anilloSVG(min / MIN_DIA)}<div><p style="margin:0"><b>${min} de ${MIN_DIA} min</b> hoy</p>
+    <p class="small mute" style="margin:0">${ra ? `Racha: <b style="color:var(--ink)">${ra} día${ra > 1 ? 's' : ''}</b> · el domingo no la rompe` : 'Empieza tu racha hoy'}</p></div></div></div>`; }
+function apuntaMotiva(a, t, r){   // qué sabía a la primera y qué ha aprendido hoy (solo respuestas escritas; larga: su nota)
+  const ok = a.agotado ? false : a.comprobar ? !!(a.coincide || a.otrasPalabras) && !!String(a.escrita || '').trim() : r >= 3;
+  S.primera = S.primera || {};
+  if(a.nueva){ S.primera[a.id] = ok ? 1 : 0; if(ok) S.dia.yaSabia = (S.dia.yaSabia || []).concat(a.id); }
+  else if(ok && S.primera[a.id] === 0 && !(S.dia.aprendidas || []).includes(a.id) && (S.dia.nuevasIds || []).includes(a.id)) S.dia.aprendidas = (S.dia.aprendidas || []).concat(a.id);
+  S.dia.seg = (S.dia.seg || 0) + Math.min(120, Math.round((Date.now() - a.t0) / 1000)); }
 function barraPrueba(){   // modo prueba de Jorge [14-dic]
   if(document.getElementById('aviso-prueba')) return; const dias = +localStorage.getItem(PKEY_DIAS) || 0, u = encodeURIComponent(U);
   const b = 'font:600 13px Onest,sans-serif;min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer';
@@ -5446,7 +5507,7 @@ function inicio(){
   ${n ? `<p class="mute small" style="margin:6px 0 0">Cunda te para ${DESCANSO_MIN} minutos cada ${BLOQUE_MIN} de estudio.</p>` : ''}</div>
   ${n ? `<div class="row"><button class="primary" id="go">Empezar</button></div>
   <p class="mute small">Cada tarjeta esconde un dato. Intenta recordarlo, mira la respuesta y marca si lo sabías.</p>` : '<p><b>Hoy ya está.</b> Vuelve mañana.</p>' + masHTML()}
-  <div class="box">${progresoHTML()}</div>`;
+  ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}`;
   $('#go') && ($('#go').onclick = () => empezar());
   $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
 }
@@ -5553,7 +5614,7 @@ function calificar(r){
   if(!a.nueva){ S.seg = (S.seg || []).concat(Math.min(120, Math.round((Date.now() - a.t0) / 1000))).slice(-100); }   // segundos por repaso: dan el tope
   if(antes.state === 2){ S.reg = (S.reg || []).filter(x => x.f >= S.diasEstudio[Math.max(0, S.diasEstudio.length - 7)]);   // repasos de tarjetas ya aprendidas, últimos 7 días de estudio
     S.reg.push({f: S.dia.fecha, j: (antes.scheduled_days || 0) < 21 ? 1 : 0, ok: r >= 2 ? 1 : 0}); }
-  save();
+  apuntaMotiva(a, t, r); save();
   ses.hechas++; ses.pos++; if(r >= 3) ses.sabia++;
   ev('repaso', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema, capa: t.capa, nueva: a.nueva, nota: r,
     seg_hasta_ver: Math.round(segVer * 10) / 10, seg_hasta_nota: Math.round((Date.now() - a.tMostrar) / 100) / 10,
@@ -5577,7 +5638,7 @@ function terminar(motivo){
   <div class="box"><p style="margin:0"><b>${ses.hechas}</b> tarjetas en ${dur} min · sabías ${ses.hechas ? Math.round(100 * ses.sabia / ses.hechas) : 0} %.</p>
   <p class="mute small" style="margin:6px 0 0">${venc.length + nuevas.length ? `Quedan ${venc.length + nuevas.length} para hoy.` : 'Hoy no queda nada.'}</p></div>
   ${venc.length + nuevas.length ? '' : masHTML()}
-  <div class="box">${progresoHTML()}</div>
+  ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}
   <div class="row"><button class="primary" id="otra">Volver</button></div>`;
   ses = null; $('#otra').onclick = inicio; $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
 }
