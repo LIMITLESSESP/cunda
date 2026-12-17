@@ -5235,7 +5235,12 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const BLOQUE_MIN = 25, DESCANSO_MIN = 5;   // Alfa: bloque y descanso fijos (punto de partida; los datos por minuto de sesión dirán cuál rinde más)
+/* [J, 17-dic, hilo «Sacar mejoras de los datos de Juanma»] Experimento de duración del bloque: cada persona y día, al azar (hash de usuario + fecha
+   de Madrid), bloque de 25 o de 50 min; el descanso sigue en 5. Dentro de la sesión se mezclan repasos y nuevas para que el minuto no se confunda
+   con el tipo de tarjeta. Medida: recuerdo real − recuerdo previsto por FSRS por tramo de 10 min de bloque, segundos por tarjeta y recuerdo al
+   día siguiente de las nuevas según el minuto en que se aprendieron (repaso lleva bloque_min y minuto_bloque). */
+const BLOQUE_EXP = Object.assign({activa: true, brazos: [25, 50], mezcla: true}, DATA.bloque_exp || {});
+const BLOQUE_MIN = BLOQUE_EXP.activa ? BLOQUE_EXP.brazos[hashStr(U + '|bloque|' + new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Madrid'})) % BLOQUE_EXP.brazos.length] : 25, DESCANSO_MIN = 5;
 const F = FSRS, sched = F.fsrs(F.generatorParameters({request_retention: 0.9, enable_fuzz: true}));
 // Fallo 2 de Antigravity (7-dic): una tarjeta NUEVA que el opositor recuerda antes de ver la respuesta («La sabía» o «Fácil»)
 // sale ya a días (estabilidad inicial de FSRS: ~2 días con «La sabía», ~8 con «Fácil»), sin el paso de 10 min de Anki.
@@ -5418,7 +5423,8 @@ function siguiente(){
   const ahora = new Date();
   if(ahora - ses.bloqueIni >= BLOQUE_MIN * 60000) return descanso();
   const {venc, nuevas} = pendientes(ahora);
-  let id = venc[0] || nuevas[0];
+  // Mezcla: la siguiente es nueva con probabilidad nuevas ÷ (vencidas + nuevas); antes iban todos los repasos primero.
+  let id = (BLOQUE_EXP.mezcla && venc.length && nuevas.length && Math.random() < nuevas.length / (venc.length + nuevas.length)) ? nuevas[0] : (venc[0] || nuevas[0]);
   if(!id){ // adelantar las que están en aprendizaje y vencen antes de que acabe la sesión (como Anki)
     const ap = Object.keys(S.tarjetas).filter(k => !S.retiradas[k] && POR_ID[k] && (S.tarjetas[k].state === 1 || S.tarjetas[k].state === 3) && new Date(S.tarjetas[k].due) <= new Date(ahora.getTime() + 15 * 60000))
       .sort((x, y) => new Date(S.tarjetas[x].due) - new Date(S.tarjetas[y].due));
@@ -5635,7 +5641,7 @@ function calificar(r){
     comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null, otras_palabras: a.comprobar ? !!a.otrasPalabras : null, en_blanco: !!a.blanco,
     hora_local: ahora.toLocaleTimeString('es-ES', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit'}),
     dia_semana: ahora.toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid', weekday: 'short'}),
-    minuto_sesion: Math.round(minSesion() * 10) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
+    minuto_sesion: Math.round(minSesion() * 10) / 10, bloque_min: BLOQUE_MIN, minuto_bloque: Math.round((ahora - ses.bloqueIni) / 6000) / 10, bloque_n: ses.bloques, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
     dias_desde_ultima: diasDesde === null ? null : Math.round(diasDesde * 100) / 100,
     estabilidad_antes: a.nueva ? null : antes.stability, dificultad_antes: a.nueva ? null : antes.difficulty, recuerdo_previsto: rPrev,
     estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, de_simulacro: PRIO_SET.has(a.id), sesion: S.sesiones, rescate: !!S.dia.lote,
