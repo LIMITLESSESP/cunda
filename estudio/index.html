@@ -5403,6 +5403,17 @@ function pendientes(ahora = new Date()){
   return {venc, nuevas};
 }
 let ses = null;   // {ini, fin, min, objetivo, hechas, pos, actual, tMostrar, comprobar, escrita}
+/* [17-dic, hilo «Sacar mejoras de los datos de Juanma»] Pausa por inactividad: más de 3 min sin tocar nada dentro de una tarjeta no cuenta
+   como estudio. El reloj del bloque se corre ese tiempo (al volver no salta un descanso que ya ha hecho) y los minutos de sesión lo descuentan.
+   El 16-dic Juanma dejó una tarjeta abierta 27 min; al volver le saltó el descanso de 5 min y lo dejó con 5 nuevas por hacer. */
+const INACTIVO_MS = 3 * 60000; let ultAct = Date.now();
+function actividad(){ const ahora = Date.now(), hueco = ahora - ultAct; ultAct = ahora;
+  if(!ses || !ses.actual || hueco < INACTIVO_MS) return;
+  ses.bloqueIni = new Date(ses.bloqueIni.getTime() + hueco); ses.pausaMs = (ses.pausaMs || 0) + hueco;
+  ev('pausa', {min: Math.round(hueco / 6000) / 10, tarjeta: ses.actual.id, minuto_sesion: minSesion()}); }
+['pointerdown', 'keydown', 'input'].forEach(t => addEventListener(t, actividad, true));
+document.addEventListener('visibilitychange', () => { if(!document.hidden) actividad(); }, true);
+function minSesion(){ return ses ? Math.max(0, Date.now() - ses.ini - (ses.pausaMs || 0)) / 60000 : 0; }
 function siguiente(){
   const ahora = new Date();
   if(ahora - ses.bloqueIni >= BLOQUE_MIN * 60000) return descanso();
@@ -5522,7 +5533,7 @@ function empezar(){
 }
 function descanso(){
   ses.actual = null;
-  const fin = Date.now() + DESCANSO_MIN * 60000; ev('descanso', {bloque: ses.bloques, hechas: ses.hechas, minuto_sesion: Math.round((Date.now() - ses.ini) / 60000)});
+  const fin = Date.now() + DESCANSO_MIN * 60000; ev('descanso', {bloque: ses.bloques, hechas: ses.hechas, minuto_sesion: Math.round(minSesion()), pausa_min: Math.round((ses.pausaMs || 0) / 60000)});
   const pinta = () => { const l = Math.max(0, Math.round((fin - Date.now()) / 1000)), b = $('#seguir');
     $('#dl').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; if(b) b.disabled = l > 0; if(l <= 0) clearInterval(reloj); };
   app.innerHTML = `<h1>Descanso</h1><div class="box"><p style="margin:0">Llevas ${BLOQUE_MIN} minutos. Levántate, muévete, bebe agua; nada de pantallas.</p>
@@ -5568,6 +5579,9 @@ function cotejo(escrita, respuesta){
   const ok = (R.length <= 2 ? hits === R.length : pct >= 0.66) && E.length <= 2 * R.length + 4;
   return {ok, pct}; }
 const bloqueada = a => a.comprobar && !a.coincide && !a.otrasPalabras;   // «Me costó»/«La sabía»/«Fácil» ocultos hasta confirmar «otras palabras»
+// [17-dic, hilo «Sacar mejoras de los datos de Juanma»] Con «otras palabras», como mucho «Me costó»: el 16-dic, 3 de 6 «otras palabras»
+// de Juanma eran errores («no anula» por «no altera»…) y las del 14-dic con «La sabía» sin coincidir se recordaron 3 de 8 a los 2 días.
+const tope2 = a => a.comprobar && !a.coincide && !!a.otrasPalabras;
 // [J, 15-dic 20:43, propuesta de Antigravity] Si no coincide, solo «No la sabía» u «Otras palabras»: tampoco «Me costó».
 function mostrar(){
   const a = ses.actual, t = POR_ID[a.id]; if(a.tMostrar) return; clearInterval(relojLim);
@@ -5586,7 +5600,7 @@ function mostrar(){
   ${a.comprobar && !a.blanco ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.agotado ? '' : a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
   ${t.hermano ? `<p class="fila"><b>No confundir con:</b> ${esc(t.hermano)}</p>` : `<p class="fila">${esc(t.fila)}</p>`}
   ${sigue ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
-    <button data-r="1">No la sabía<small>←</small></button>${bloqueada(a) ? '' : '<button data-r="2">Me costó<small>↓</small></button><button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>'}</div>`}
+    <button data-r="1">No la sabía<small>←</small></button>${bloqueada(a) ? '' : '<button data-r="2">Me costó<small>↓</small></button>' + (tope2(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>')}</div>`}
   ${bloqueada(a) && !sigue ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
   ${t.norma === 'doctrina' ? `<p><button class="link" id="temario">📖 Leer esto en un temario</button></p><div id="temariobox"></div>` : ''}
   <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
@@ -5621,7 +5635,7 @@ function calificar(r){
     comprobacion: a.comprobar, escrita: a.comprobar ? a.escrita : null, coincide: a.coincide, coincide_pct: a.coincidePct ?? null, otras_palabras: a.comprobar ? !!a.otrasPalabras : null, en_blanco: !!a.blanco,
     hora_local: ahora.toLocaleTimeString('es-ES', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit'}),
     dia_semana: ahora.toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid', weekday: 'short'}),
-    minuto_sesion: Math.round((ahora - ses.ini) / 6000) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
+    minuto_sesion: Math.round(minSesion() * 10) / 10, posicion_sesion: ses.pos, veces_vista: S.vistas[a.id] - 1,
     dias_desde_ultima: diasDesde === null ? null : Math.round(diasDesde * 100) / 100,
     estabilidad_antes: a.nueva ? null : antes.stability, dificultad_antes: a.nueva ? null : antes.difficulty, recuerdo_previsto: rPrev,
     estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, de_simulacro: PRIO_SET.has(a.id), sesion: S.sesiones, rescate: !!S.dia.lote,
@@ -5631,8 +5645,8 @@ function calificar(r){
 }
 function terminar(motivo){
   clearInterval(reloj);
-  const dur = Math.round((Date.now() - ses.ini) / 60000); cierraNuevas();
-  ev('sesion_fin', {seg_nueva: segNueva(), seg_repaso: segRepaso(), motivo, hechas: ses.hechas, objetivo: ses.objetivo, sabia: ses.sabia, minutos_reales: dur, sesion: S.sesiones});
+  const dur = Math.round(minSesion()); cierraNuevas();
+  ev('sesion_fin', {seg_nueva: segNueva(), seg_repaso: segRepaso(), motivo, hechas: ses.hechas, objetivo: ses.objetivo, sabia: ses.sabia, minutos_reales: dur, pausa_min: Math.round((ses.pausaMs || 0) / 60000), sesion: S.sesiones});
   const {venc, nuevas} = pendientes();
   app.innerHTML = `<h1>Objetivo de hoy cumplido</h1>
   <div class="box"><p style="margin:0"><b>${ses.hechas}</b> tarjetas en ${dur} min · sabías ${ses.hechas ? Math.round(100 * ses.sabia / ses.hechas) : 0} %.</p>
@@ -5648,7 +5662,7 @@ addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.t
     const r = {ArrowLeft: 1, ArrowDown: 2, ArrowRight: 3, ArrowUp: 4, '1': 1, '2': 2, '3': 3, '4': 4}[e.key];
     if(ses.actual.agotado || ses.actual.blanco){ if((r || e.key === ' ' || e.key === 'Enter') && Date.now() - ses.actual.tMostrar > 800){   // margen: que una tecla de lo que escribía no la pase sin leerla
       e.preventDefault(); calificar(1); } }
-    else if(r && !(r >= 2 && bloqueada(ses.actual))){ e.preventDefault(); calificar(r); } } });
+    else if(r && !(r >= 2 && bloqueada(ses.actual)) && !(r >= 3 && tope2(ses.actual))){ e.preventDefault(); calificar(r); } } });
 inicio(); enviar();
 </script>
 </body>
