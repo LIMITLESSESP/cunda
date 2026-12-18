@@ -5238,13 +5238,14 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const PLANTILLA = '2026-12-18c';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const AUTO_MS = DATA.auto_coincide_ms ?? 1200; let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
+const PLANTILLA = '2026-12-18e';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '7c558d5d629b', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '32c43163a713', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5372,7 +5373,8 @@ function estimaMin(nRep, nNuevas){ const act = (nRep * segRepaso() + nNuevas * s
    encoge por sí solo. Con menos de LIMITE.muestra tiempos de ese tipo, los de todos sus tipos; si tampoco, LIMITE.seg.
    No se aplica a la primera vez que se ve una tarjeta nueva (no hay nada que recordar). Al agotarse, la tarjeta se da la
    vuelta y cuenta como «No la sabía». Con la pestaña oculta el reloj se para. */
-const LIMITE = Object.assign({activa: true, dia: 8, pct: 0.9, muestra: 15, ventana: 60, seg: 25, min: 8, max: 60}, DATA.limite || {});
+const LIMITE = Object.assign({activa: true, dia: 8, pct: 0.9, muestra: 15, ventana: 60, seg: 25, min: 8, max: 60, cortes: 2}, DATA.limite || {});
+function cortesHoy(id){ return (S.dia && S.dia.fecha === hoy() && S.dia.cortes && S.dia.cortes[id]) || 0; }
 function hashStr(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const brazo = id => (hashStr(U + '|' + id) & 1) ? 'con' : 'sin';
 const limiteActivo = () => LIMITE.activa && ((S.diasEstudio || []).length + (S.diasEstudio && S.diasEstudio[S.diasEstudio.length - 1] === hoy() ? 0 : 1)) >= LIMITE.dia;
@@ -5387,7 +5389,11 @@ function limiteSeg(t, escrita){
 let relojLim = null;
 function armaLimite(){   // al pintar la tarjeta: decide si lleva límite y arranca la cuenta atrás
   const a = ses.actual, t = POR_ID[a.id]; a.brazo = brazo(a.id); a.limActivo = limiteActivo();
-  a.lim = (a.limActivo && a.brazo === 'con' && !a.nueva) ? limiteSeg(t, a.comprobar) : null;
+  /* [J, 18-dic 20:56, hilo «Reducir a la mitad lo que tiene que hacer el alumno»] Una tarjeta cortada LIMITE.cortes veces hoy ya no lleva límite ese
+     día: cortada -> «No la sabía» -> vuelve al minuto -> cortada otra vez era un bucle (alumno simulado de ritmo fijo: 523 cortes y 144 min
+     de sesión con 30 elegidos). La tercera vez tiene el tiempo que necesite; si aun así la falla, la aparca el tope de fallos del día. */
+  a.limExento = a.limActivo && a.brazo === 'con' && !a.nueva && cortesHoy(a.id) >= LIMITE.cortes;
+  a.lim = (a.limActivo && a.brazo === 'con' && !a.nueva && !a.limExento) ? limiteSeg(t, a.comprobar) : null;
   clearInterval(relojLim); if(!a.lim) return;
   a.limRestaMs = a.lim.seg * 1000; a.limDesde = document.hidden ? null : Date.now();
   relojLim = setInterval(tickLimite, 100); }
@@ -5702,7 +5708,7 @@ const tope2 = a => a.comprobar && !a.coincide && !!a.otrasPalabras;
 // [J, 15-dic 20:43, propuesta de Antigravity] Si no coincide, solo «No la sabía» u «Otras palabras»: tampoco «Me costó».
 function mostrar(){
   const a = ses.actual, t = POR_ID[a.id]; if(a.tMostrar) return; clearInterval(relojLim);
-  const repinta = a.otrasPalabras && a.tMostrar0; a.tMostrar = repinta ? a.tMostrar0 : Date.now(); a.tMostrar0 = a.tMostrar;
+  const repinta = (a.otrasPalabras || a.sinAuto) && a.tMostrar0; a.tMostrar = repinta ? a.tMostrar0 : Date.now(); a.tMostrar0 = a.tMostrar;
   if(a.comprobar && !repinta) a.escrita = ($('#esc') || {}).value || '';
   if(a.comprobar){ const c = [t.respuesta].concat(t.acepta || []).map(r => cotejo(a.escrita, r)).sort((x, y) => y.ok - x.ok || y.pct - x.pct)[0]; a.coincide = c.ok; a.coincidePct = c.pct; } else a.coincide = null;   // v2: también las respuestas aceptadas
   // [J, 15-dic 20:14, hilo «Analizar el feedback de las tarjetas de hoy»] En blanco = «No la sabía», sin elegir: el 15-dic hubo 37
@@ -5710,6 +5716,12 @@ function mostrar(){
   a.blanco = a.comprobar && !a.agotado && !String(a.escrita || '').trim();
   a.eligeMal = t.tipo === 'elige' && !a.agotado && !a.eligeOk;
   const sigue = a.agotado || a.blanco || a.eligeMal;
+  /* [J, 18-dic 20:40, hilo «Reducir a la mitad lo que tiene que hacer el alumno»] Si lo escrito coincide, se puntúa sola. Del 14 al 18-dic, con lo
+     escrito coincidiendo, Juanma pulsó «La sabía» en 273 de 275 y Kevin «Fácil» en 96 de 101: el botón era costumbre de cada uno, no información
+     de la tarjeta, y era el 52 % de las pasadas. Ahora: «✓ Coincide», AUTO_MS para verlo, nota «La sabía» y siguiente tarjeta. Una tecla de nota
+     (flechas o 1-4) la puntúa ya con esa nota; «⚑ Esto está mal» o el temario paran la cuenta y dejan los botones de siempre. En pausa, espera.
+     Ojo (Kevin): pierde su «Fácil» (una nueva sabida vuelve a ~2 días, no ~8); revisar con sus repasos a 8 días del 20 al 24-dic. */
+  const auto = AUTO_MS > 0 && a.comprobar && a.coincide && !sigue && !a.sinAuto;
   app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
   <p class="fr">${lleno(t)}</p>
   <p class="resp">${esc(t.respuesta)}</p>
@@ -5719,12 +5731,17 @@ function mostrar(){
   ${a.comprobar && !a.blanco ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.agotado ? '' : a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
   ${t.hermano ? `<p class="fila"><b>No confundir con:</b> ${esc(t.hermano)}</p>` : `<p class="fila">${esc(t.fila)}</p>`}
   ${(h => h.length ? `<div class="fila"><b>Del mismo artículo:</b>${h.map(x => `<p class="small" style="margin:4px 0 0">${lleno(x)}${x.frente.includes('[…]') ? '' : ' → <b>' + esc(x.respuesta) + '</b>'}</p>`).join('')}</div>` : '')(hermanasVistas(t))}
-  ${sigue ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
+  ${auto ? `<p class="small mute" id="auto" style="margin:0 0 12px">Cuenta como «La sabía». Pasa sola a la siguiente…</p>` : sigue ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
     <button data-r="1">No la sabía<small>←</small></button>${bloqueada(a) ? '' : '<button data-r="2">Me costó<small>↓</small></button>' + (tope2(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>')}</div>`}
   ${bloqueada(a) && !sigue ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
   ${t.norma === 'doctrina' ? `<p><button class="link" id="temario">📖 Leer esto en un temario</button></p><div id="temariobox"></div>` : ''}
   <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => calificar(+b.dataset.r));
+  clearTimeout(autoT);
+  if(auto){ a.auto = true; const pasaSola = () => { if(!ses || ses.actual !== a || !a.auto) return; if(ses.pausa){ autoT = setTimeout(pasaSola, 300); return; } calificar(3); };
+    autoT = setTimeout(pasaSola, AUTO_MS);
+    const para = () => { if(!a.auto) return; clearTimeout(autoT); a.auto = false; a.sinAuto = true; a.tMostrar = 0; mostrar(); };   // quiere decir algo de la tarjeta: botones de siempre
+    ['#mal', '#temario'].forEach(q => { const b = $(q); if(b) b.addEventListener('click', () => { para(); const n = $(q); if(n) n.click(); }, {capture: true, once: true}); }); }
   // [14-dic, hilo «Revisar el primer simulacro de Juanma»] Si lo escrito no coincide, «La sabía» y «Fácil» piden un toque más:
   // el 14-dic Juanma marcó «La sabía» en 9 de 19 que no coincidían (p. ej. «español» por «abuelo o abuela») y Kevin en 4 de 6.
   if($('#otraspal')) $('#otraspal').onclick = () => { a.otrasPalabras = true; a.tMostrar = 0; mostrar(); };
@@ -5735,14 +5752,15 @@ function mostrar(){
     $('#malok').onclick = () => { S.retiradas[a.id] = true; save(); ev('esto_esta_mal', {tarjeta: a.id, fila_id: t.fila_id, texto: $('#maltxt').value}); ses.hechas++; siguiente(); }; };
 }
 function calificar(r){
-  const a = ses.actual, t = POR_ID[a.id], ahora = new Date(); if(a.agotado || a.blanco || a.eligeMal) r = 1;   // B11: tiempo agotado = «No la sabía»; en blanco, también (15-dic)
+  clearTimeout(autoT); const a = ses.actual, t = POR_ID[a.id], ahora = new Date(); const fueAuto = !!a.auto; a.auto = false; if(a.agotado || a.blanco || a.eligeMal) r = 1;   // B11: tiempo agotado = «No la sabía»; en blanco, también (15-dic)
   const segVer = (a.tMostrar - a.t0) / 1000; apuntaTiempo(a, t, r, segVer);
   const antes = carta(a.id) || F.createEmptyCard(ahora);
   const rPrev = S.tarjetas[a.id] ? sched.retrievability(antes, ahora, false) : null;
   const res = (antes.state === 0 && r >= 3 ? schedNuevaSabida : sched).next(antes, ahora, r);
   const diasDesde = S.ult[a.id] ? (ahora - new Date(S.ult[a.id])) / 86400000 : null;
   guardaCarta(a.id, res.card); S.vistas[a.id] = (S.vistas[a.id] || 0) + 1; S.ult[a.id] = ahora.toISOString();
-  nuevoDia(); if(r === 1){ S.dia.fallos = S.dia.fallos || {}; S.dia.fallos[a.id] = (S.dia.fallos[a.id] || 0) + 1; }
+  nuevoDia(); if(a.agotado){ S.dia.cortes = S.dia.cortes || {}; S.dia.cortes[a.id] = (S.dia.cortes[a.id] || 0) + 1; }
+  if(r === 1){ S.dia.fallos = S.dia.fallos || {}; S.dia.fallos[a.id] = (S.dia.fallos[a.id] || 0) + 1; }
   if(a.nueva){ S.dia.nuevas++; S.dia.nuevasIds = (S.dia.nuevasIds || []).concat(a.id); }
   if((S.dia.nuevasIds || []).includes(a.id)) S.dia.tNueva = (S.dia.tNueva || 0) + Math.min(120, Math.round((Date.now() - a.t0) / 1000)); if(!S.dia.filas.includes(t.grupo)) S.dia.filas.push(t.grupo);
   S.diasEstudio = S.diasEstudio || []; if(S.diasEstudio[S.diasEstudio.length - 1] !== S.dia.fecha) S.diasEstudio.push(S.dia.fecha);
@@ -5761,7 +5779,7 @@ function calificar(r){
     estabilidad_antes: a.nueva ? null : antes.stability, dificultad_antes: a.nueva ? null : antes.difficulty, recuerdo_previsto: rPrev,
     estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, de_simulacro: PRIO_SET.has(a.id), sesion: S.sesiones, rescate: !!S.dia.lote,
     limite_brazo: a.brazo, limite_activo: !!a.limActivo, limite_seg: a.lim ? a.lim.seg : null, limite_fuente: a.lim ? a.lim.fuente : null, limite_muestra: a.lim ? a.lim.n : null,
-    limite_agotado: !!a.agotado, limite_anulado_pausa: !!a.limAnulado, seg_primera_tecla: a.tTecla ? Math.round((a.tTecla - a.t0) / 100) / 10 : null, palabras_frente: String(t.frente).split(/\s+/).length, grupo: t.grupo, elige_opcion: t.tipo === 'elige' ? (a.elegida ?? null) : null, elige_acierto: t.tipo === 'elige' ? !!a.eligeOk : null, pausa_s: Math.round(a.pausaS || 0), tipo: t.tipo || null, fallos_hoy: fallosHoy(a.id), aparcada: aparcada(a.id), con_descanso: conDescanso(ses.minElegidos)});
+    nota_sola: fueAuto, limite_exento: !!a.limExento, limite_agotado: !!a.agotado, limite_anulado_pausa: !!a.limAnulado, seg_primera_tecla: a.tTecla ? Math.round((a.tTecla - a.t0) / 100) / 10 : null, palabras_frente: String(t.frente).split(/\s+/).length, grupo: t.grupo, elige_opcion: t.tipo === 'elige' ? (a.elegida ?? null) : null, elige_acierto: t.tipo === 'elige' ? !!a.eligeOk : null, pausa_s: Math.round(a.pausaS || 0), tipo: t.tipo || null, fallos_hoy: fallosHoy(a.id), aparcada: aparcada(a.id), con_descanso: conDescanso(ses.minElegidos)});
   siguiente();
 }
 function nAparcadas(){ return Object.keys((S.dia && S.dia.fallos) || {}).filter(aparcada).length; }
