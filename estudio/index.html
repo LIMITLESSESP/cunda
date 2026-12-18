@@ -5238,7 +5238,21 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const PLANTILLA = '2026-12-17b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-18a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+/* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
+   (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
+   la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
+   Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
+   (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
+const HUELLA = '3671ca809497', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
+async function mirarVersion(){
+  if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
+  try{ const r = await fetch(location.pathname + '?huella=' + Date.now(), {cache: 'no-store'}); if(!r.ok) return;
+    const m = /const HUELLA = '([0-9a-f]{6,})'/.exec(await r.text());
+    if(!m || m[1] === HUELLA || ses || sessionStorage.getItem('cunda-recarga') === m[1]) return;
+    sessionStorage.setItem('cunda-recarga', m[1]); ev('recarga', {de: HUELLA, a: m[1]}); await enviar(); recargar(); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if(!document.hidden) mirarVersion(); }); addEventListener('pageshow', () => mirarVersion());
 /* [J, 17-dic, hilo «Sacar mejoras de los datos de Juanma»] Experimento de duración del bloque: cada persona y día, al azar (hash de usuario + fecha
    de Madrid), bloque de 25 o de 50 min; el descanso sigue en 5. Dentro de la sesión se mezclan repasos y nuevas para que el minuto no se confunda
    con el tipo de tarjeta. Medida: recuerdo real − recuerdo previsto por FSRS por tramo de 10 min de bloque, segundos por tarjeta y recuerdo al
@@ -5591,7 +5605,7 @@ function empezar(){
   ses = {ini, bloqueIni: ini, bloques: 1, objetivo: venc.length + nuevas.length, hechas: 0, sabia: 0, pos: 0, minElegidos: minElegidos(), nuevasHechas: 0};
   S.sesiones = (S.sesiones || 0) + 1; save();
   ev('sesion_inicio', {objetivo: ses.objetivo, repasos: venc.length, nuevas: nuevas.length, bloque_min: BLOQUE_MIN, sesion: S.sesiones, rescate: !!S.dia.lote,
-    min_elegidos: ses.minElegidos, nuevas_caben: cabenNuevas(ses.minElegidos, venc.length, nuevas.length), seg_nueva: segNueva(), seg_repaso: segRepaso(), plantilla: PLANTILLA});
+    min_elegidos: ses.minElegidos, nuevas_caben: cabenNuevas(ses.minElegidos, venc.length, nuevas.length), seg_nueva: segNueva(), seg_repaso: segRepaso(), plantilla: PLANTILLA, huella: HUELLA});
   clearInterval(reloj); reloj = setInterval(pintarBarra, 1000); siguiente();
 }
 function descanso(){
@@ -5734,7 +5748,7 @@ function terminar(motivo){
   ${venc.length + nuevas.length ? '' : masHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}
   <div class="row"><button class="primary" id="otra">Volver</button></div>`;
-  ses = null; $('#otra').onclick = inicio; $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
+  ses = null; finSes = Date.now(); $('#otra').onclick = inicio; $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
 }
 addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.target;
   if(e.key === ' ' && !ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){ e.preventDefault(); if(POR_ID[ses.actual.id].tipo !== 'elige') mostrar(); }
