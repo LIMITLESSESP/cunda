@@ -5238,13 +5238,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const PLANTILLA = '2026-12-18b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-18c';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '561ec24ea359', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '02373128b947', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5452,7 +5452,7 @@ function pendientes(ahora = new Date()){
     venc = prioridad(venc.filter(id => en.has(id) || (S.ult[id] && hoy(new Date(S.ult[id])) === f)), ahora); }
   else venc.sort((a, b) => new Date(S.tarjetas[a].due) - new Date(S.tarjetas[b].due));
   const filas = new Set(S.dia.filas), nuevas = [];   // filas = grupos de hermanas ya vistos hoy (ver grupoDe)
-  let cupo = S.dia.lote ? 0 : cupoDia() - S.dia.nuevas;
+  let cupo = S.dia.lote ? 0 : cupoDia() + (S.dia.extra || 0) - S.dia.nuevas;
   for(const t of PRIO.map(id => POR_ID[id]).concat(DATA.tarjetas)){ if(cupo <= 0) break;
     const g = POR_ID[t.id].grupo; if(S.tarjetas[t.id] || S.retiradas[t.id] || filas.has(g)) continue;
     nuevas.push(t.id); filas.add(g); cupo--; }
@@ -5612,16 +5612,26 @@ function inicio(){
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}`;
   app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.minElegidos = +b.dataset.min; save(); inicio(); });
   $('#go') && ($('#go').onclick = () => empezar());
-  $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
+  enlazaMas();
 }
-function masHTML(){ return quedanFuera() ? `<p class="mute small">¿Te sobra tiempo hoy? Si repasas más ahora, los próximos días irán más ligeros.</p><div class="row"><button id="mas">Repasar ${Math.min(MAS, quedanFuera())} más</button></div>` : ''; }
+/* [J, 18-dic 20:08, hilo «Iterar con los datos nuevos de Kevin y Juanma»] «15 nuevas más» al acabar. Kevin acabó el 17 y el 18-dic por «objetivo» en
+   13-15 min (el 18 sin un solo repaso vencido): a 30 nuevas al día, ver las 990 tarjetas son 33 días. El botón sale cuando hoy no queda nada
+   (ni repasos ni nuevas) y no es día de rescate; sube el cupo SOLO de hoy (S.dia.extra), no toca DATA.nuevas_dia ni la rampa. Evento `mas_nuevas`.
+   Criterio: si lo pulsa 2 de 4 días o más, se le sube el cupo. */
+const MAS_NUEVAS = 15;
+function sinVer(){ return DATA.tarjetas.filter(t => !S.tarjetas[t.id] && !S.retiradas[t.id]).length; }
+function masNuevas(){ nuevoDia(); S.dia.extra = (S.dia.extra || 0) + MAS_NUEVAS; save(); ev('mas_nuevas', {n: MAS_NUEVAS, extra_hoy: S.dia.extra, nuevas_hoy: S.dia.nuevas, cupo: cupoDia()}); }
+function enlazaMas(){ $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); }); $('#masn') && ($('#masn').onclick = () => { masNuevas(); empezar(); }); }
+function masHTML(){ const rep = quedanFuera() ? `<p class="mute small">¿Te sobra tiempo hoy? Si repasas más ahora, los próximos días irán más ligeros.</p><div class="row"><button id="mas">Repasar ${Math.min(MAS, quedanFuera())} más</button></div>` : '';
+  const n = S.dia.lote ? 0 : Math.min(MAS_NUEVAS, sinVer());
+  return rep + (n ? `<p class="mute small">¿Con ganas de más? Puedes adelantar tarjetas nuevas.</p><div class="row"><button id="masn">${n} nuevas más</button></div>` : ''); }
 let reloj = null;
 function empezar(){
   const {venc, nuevas} = pendientes(), ini = new Date();
   ses = {ini, bloqueIni: ini, bloques: 1, objetivo: venc.length + nuevas.length, hechas: 0, sabia: 0, pos: 0, minElegidos: minElegidos(), nuevasHechas: 0};
   S.sesiones = (S.sesiones || 0) + 1; save();
   ev('sesion_inicio', {objetivo: ses.objetivo, repasos: venc.length, nuevas: nuevas.length, bloque_min: BLOQUE_MIN, sesion: S.sesiones, rescate: !!S.dia.lote,
-    min_elegidos: ses.minElegidos, nuevas_caben: cabenNuevas(ses.minElegidos, venc.length, nuevas.length), seg_nueva: segNueva(), seg_repaso: segRepaso(), plantilla: PLANTILLA, huella: HUELLA});
+    min_elegidos: ses.minElegidos, nuevas_caben: cabenNuevas(ses.minElegidos, venc.length, nuevas.length), seg_nueva: segNueva(), seg_repaso: segRepaso(), plantilla: PLANTILLA, huella: HUELLA, extra_nuevas: S.dia.extra || 0});
   clearInterval(reloj); reloj = setInterval(pintarBarra, 1000); siguiente();
 }
 function descanso(){
@@ -5767,7 +5777,7 @@ function terminar(motivo){
   ${venc.length + nuevas.length ? '' : masHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}
   <div class="row"><button class="primary" id="otra">Volver</button></div>`;
-  ses = null; finSes = Date.now(); $('#otra').onclick = inicio; $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); });
+  ses = null; finSes = Date.now(); $('#otra').onclick = inicio; enlazaMas();
 }
 addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.target;
   if(e.key === ' ' && !ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){ e.preventDefault(); if(POR_ID[ses.actual.id].tipo !== 'elige') mostrar(); }
