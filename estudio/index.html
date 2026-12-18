@@ -5238,13 +5238,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const PLANTILLA = '2026-12-18a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-18b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '3671ca809497', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '561ec24ea359', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5342,7 +5342,23 @@ function segNueva(){ const v = S.segNueva || []; return v.length ? Math.min(180,
    Se acaba al cumplirse el tiempo y no quedar repasos vencidos. El tiempo incluye los descansos. «Quedan ~N min» en la barra. */
 const OPC_MIN = [15, 20, 30, 45, 60, 90];
 function minElegidos(){ return S.minElegidos || 30; }
-function descansosEn(min){ return Math.floor(min / (BLOQUE_MIN + DESCANSO_MIN)) * DESCANSO_MIN; }
+/* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Sin descanso obligatorio si el tiempo elegido es de SIN_DESCANSO_MIN o menos.
+   Juanma lo dejó en el descanso del minuto 25 el 16 y el 17-dic con tarjetas pendientes; el 18, sin descanso (bloque de 50, 30 min elegidos),
+   acabó y volvió una hora después. Con 30 min elegidos y bloque de 25, el descanso caía a 5 min del final. El experimento de bloques queda
+   para quien elija más de 45 min. */
+const SIN_DESCANSO_MIN = 45;
+function conDescanso(min){ return min > SIN_DESCANSO_MIN; }
+function descansosEn(min){ return conDescanso(min) ? Math.floor(min / (BLOQUE_MIN + DESCANSO_MIN)) * DESCANSO_MIN : 0; }
+/* [18-dic, mismo hilo] Tope de fallos por tarjeta y día. El 18-dic Juanma hizo 207 pasadas y 157 fueron repeticiones del mismo día: 12 tarjetas
+   se llevaron 80 pasadas y 23 de 60 min (una, 12 veces), fallando con el dato de otra tarjeta de la sesión; las nuevas del 17 con 3 pasadas o más
+   no se recordaron mejor el 18 (6/9) que las de 2 (9/12). Ahora, a la TOPE_FALLOS.ª vez que se falla en el día, la tarjeta se aparca: no vuelve a
+   salir hoy y mañana entra como vencida (FSRS no se toca: sigue en aprendizaje). Además, al cumplirse el tiempo elegido la sesión acaba aunque
+   queden repeticiones de hoy; los repasos de otros días siguen yendo siempre.
+   Marcha atrás: si el recuerdo al día siguiente de las aparcadas cae 10 puntos bajo el de las demás falladas (16/22 = 73 % el 18-dic). */
+const TOPE_FALLOS = 3;
+function fallosHoy(id){ return (S.dia && S.dia.fecha === hoy() && S.dia.fallos && S.dia.fallos[id]) || 0; }
+function aparcada(id){ return fallosHoy(id) >= TOPE_FALLOS; }
+function vistaHoy(id){ return !!(S.ult[id] && hoy(new Date(S.ult[id])) === hoy()); }
 function cabenNuevas(min, nRep, nNuevas){ const act = min - descansosEn(min) - nRep * segRepaso() / 60;
   return Math.max(0, Math.min(nNuevas, Math.floor(act * 60 / segNueva()))); }
 function estimaMin(nRep, nNuevas){ const act = (nRep * segRepaso() + nNuevas * segNueva()) / 60;
@@ -5390,7 +5406,7 @@ function topeRepasos(){ return Math.max(20, Math.round(MIN_DIA * 60 / segRepaso(
 function prioridad(ids, ahora){   // capa «ya salió» primero; dentro, lo que más se ha olvidado (menor recuerdo previsto)
   const r = Object.fromEntries(ids.map(id => [id, sched.retrievability(carta(id), ahora, false)]));
   return ids.slice().sort((a, b) => ((POR_ID[a].capa !== 1) - (POR_ID[b].capa !== 1)) || (r[a] - r[b])); }
-function vencidas(ahora){ return Object.keys(S.tarjetas).filter(id => !S.retiradas[id] && POR_ID[id] && new Date(S.tarjetas[id].due) <= ahora); }
+function vencidas(ahora){ return Object.keys(S.tarjetas).filter(id => !S.retiradas[id] && POR_ID[id] && !aparcada(id) && new Date(S.tarjetas[id].due) <= ahora); }
 function planDia(ahora){
   if(S.dia.plan) return; S.dia.plan = true;
   const v = vencidas(ahora), tope = topeRepasos();
@@ -5484,15 +5500,15 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) activ
 function minSesion(){ return ses ? Math.max(0, Date.now() - ses.ini - (ses.pausaMs || 0)) / 60000 : 0; }
 function siguiente(){
   const ahora = new Date();
-  if(ahora - ses.bloqueIni >= BLOQUE_MIN * 60000) return descanso();
+  if(conDescanso(ses.minElegidos) && ahora - ses.bloqueIni >= BLOQUE_MIN * 60000) return descanso();
   const {venc} = pendientes(ahora); let {nuevas} = pendientes(ahora);
   const quedaMin = ses.minElegidos - minSesion(), repMin = venc.length * segRepaso() / 60;
   if(nuevas.length && quedaMin - repMin < segNueva() / 60) nuevas = [];   // tiempo elegido: esta nueva ya no cabe
-  if(!venc.length && quedaMin <= 0) return terminar('tiempo');
+  if(quedaMin <= 0 && !venc.some(id => !vistaHoy(id))) return terminar('tiempo');   // 18-dic: las repeticiones de hoy ya no alargan la sesión
   // Mezcla: la siguiente es nueva con probabilidad nuevas ÷ (vencidas + nuevas); antes iban todos los repasos primero.
   let id = (BLOQUE_EXP.mezcla && venc.length && nuevas.length && Math.random() < nuevas.length / (venc.length + nuevas.length)) ? nuevas[0] : (venc[0] || nuevas[0]);
   if(!id && quedaMin > 0){ // adelantar las que están en aprendizaje y vencen antes de que acabe la sesión (como Anki)
-    const ap = Object.keys(S.tarjetas).filter(k => !S.retiradas[k] && POR_ID[k] && (S.tarjetas[k].state === 1 || S.tarjetas[k].state === 3) && new Date(S.tarjetas[k].due) <= new Date(ahora.getTime() + 15 * 60000))
+    const ap = Object.keys(S.tarjetas).filter(k => !S.retiradas[k] && POR_ID[k] && (S.tarjetas[k].state === 1 || S.tarjetas[k].state === 3) && !aparcada(k) && new Date(S.tarjetas[k].due) <= new Date(ahora.getTime() + 15 * 60000))
       .sort((x, y) => new Date(S.tarjetas[x].due) - new Date(S.tarjetas[y].due));
     id = ap[0]; }
   if(!id) return terminar(nuevas.length || pendientes(ahora).nuevas.length ? 'tiempo' : 'objetivo');
@@ -5590,7 +5606,7 @@ function inicio(){
   <div class="box"><p style="margin:0" id="cabe">${n ? (venc.length ? `En ${M} min: tus <b>${venc.length}</b> repasos${repMin > M ? ` (unos ${repMin} min: hoy se pasa del tiempo)` : ''}${nuevas.length ? ` y <b>${caben}</b> de ${nuevas.length} nuevas` : ''}.` : `En ${M} min caben <b>${caben}</b> de tus ${nuevas.length} nuevas.`) : '<b>0</b> tarjetas para hoy.'}</p>
   ${n && nuevas.length && caben < nuevas.length ? `<p class="small mute" style="margin:6px 0 0">Si se te dan bien, entrarán más; si fallas, alguna menos.</p>` : ''}
   ${S.dia.lote && n ? `<p class="small" style="margin:6px 0 0">Hoy toca repasar, sin tarjetas nuevas. Cunda te pone primero lo que más se te ha podido olvidar y reparte el resto en los próximos días.</p>` : ''}
-  ${n ? `<p class="mute small" style="margin:6px 0 0">Cunda te para ${DESCANSO_MIN} minutos cada ${BLOQUE_MIN} de estudio.</p>` : ''}</div>
+  ${n && conDescanso(M) ? `<p class="mute small" style="margin:6px 0 0">Cunda te para ${DESCANSO_MIN} minutos cada ${BLOQUE_MIN} de estudio.</p>` : ''}</div>
   ${n ? `<div class="row"><button class="primary" id="go">Empezar</button></div>
   <p class="mute small">Cada tarjeta esconde un dato. Intenta recordarlo, mira la respuesta y marca si lo sabías.</p>` : '<p><b>Hoy ya está.</b> Vuelve mañana.</p>' + masHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}`;
@@ -5716,7 +5732,8 @@ function calificar(r){
   const res = (antes.state === 0 && r >= 3 ? schedNuevaSabida : sched).next(antes, ahora, r);
   const diasDesde = S.ult[a.id] ? (ahora - new Date(S.ult[a.id])) / 86400000 : null;
   guardaCarta(a.id, res.card); S.vistas[a.id] = (S.vistas[a.id] || 0) + 1; S.ult[a.id] = ahora.toISOString();
-  nuevoDia(); if(a.nueva){ S.dia.nuevas++; S.dia.nuevasIds = (S.dia.nuevasIds || []).concat(a.id); }
+  nuevoDia(); if(r === 1){ S.dia.fallos = S.dia.fallos || {}; S.dia.fallos[a.id] = (S.dia.fallos[a.id] || 0) + 1; }
+  if(a.nueva){ S.dia.nuevas++; S.dia.nuevasIds = (S.dia.nuevasIds || []).concat(a.id); }
   if((S.dia.nuevasIds || []).includes(a.id)) S.dia.tNueva = (S.dia.tNueva || 0) + Math.min(120, Math.round((Date.now() - a.t0) / 1000)); if(!S.dia.filas.includes(t.grupo)) S.dia.filas.push(t.grupo);
   S.diasEstudio = S.diasEstudio || []; if(S.diasEstudio[S.diasEstudio.length - 1] !== S.dia.fecha) S.diasEstudio.push(S.dia.fecha);
   if(!a.nueva){ S.seg = (S.seg || []).concat(Math.min(120, Math.round((Date.now() - a.t0) / 1000))).slice(-100); }   // segundos por repaso: dan el tope
@@ -5734,17 +5751,19 @@ function calificar(r){
     estabilidad_antes: a.nueva ? null : antes.stability, dificultad_antes: a.nueva ? null : antes.difficulty, recuerdo_previsto: rPrev,
     estado_antes: a.nueva ? 'nueva' : antes.state, vence: res.card.due.toISOString(), rama: 'base', planificador: PLANIFICADOR, de_simulacro: PRIO_SET.has(a.id), sesion: S.sesiones, rescate: !!S.dia.lote,
     limite_brazo: a.brazo, limite_activo: !!a.limActivo, limite_seg: a.lim ? a.lim.seg : null, limite_fuente: a.lim ? a.lim.fuente : null, limite_muestra: a.lim ? a.lim.n : null,
-    limite_agotado: !!a.agotado, limite_anulado_pausa: !!a.limAnulado, seg_primera_tecla: a.tTecla ? Math.round((a.tTecla - a.t0) / 100) / 10 : null, palabras_frente: String(t.frente).split(/\s+/).length, grupo: t.grupo, elige_opcion: t.tipo === 'elige' ? (a.elegida ?? null) : null, elige_acierto: t.tipo === 'elige' ? !!a.eligeOk : null, pausa_s: Math.round(a.pausaS || 0), tipo: t.tipo || null});
+    limite_agotado: !!a.agotado, limite_anulado_pausa: !!a.limAnulado, seg_primera_tecla: a.tTecla ? Math.round((a.tTecla - a.t0) / 100) / 10 : null, palabras_frente: String(t.frente).split(/\s+/).length, grupo: t.grupo, elige_opcion: t.tipo === 'elige' ? (a.elegida ?? null) : null, elige_acierto: t.tipo === 'elige' ? !!a.eligeOk : null, pausa_s: Math.round(a.pausaS || 0), tipo: t.tipo || null, fallos_hoy: fallosHoy(a.id), aparcada: aparcada(a.id), con_descanso: conDescanso(ses.minElegidos)});
   siguiente();
 }
+function nAparcadas(){ return Object.keys((S.dia && S.dia.fallos) || {}).filter(aparcada).length; }
 function terminar(motivo){
   clearInterval(reloj);
   const dur = Math.round(minSesion()); cierraNuevas();
-  ev('sesion_fin', {seg_nueva: segNueva(), seg_repaso: segRepaso(), motivo, hechas: ses.hechas, objetivo: ses.objetivo, sabia: ses.sabia, minutos_reales: dur, min_elegidos: ses.minElegidos, nuevas_hechas: ses.nuevasHechas, pausa_min: Math.round((ses.pausaMs || 0) / 60000), sesion: S.sesiones});
-  const {venc, nuevas} = pendientes();
+  ev('sesion_fin', {seg_nueva: segNueva(), seg_repaso: segRepaso(), motivo, hechas: ses.hechas, objetivo: ses.objetivo, sabia: ses.sabia, minutos_reales: dur, min_elegidos: ses.minElegidos, nuevas_hechas: ses.nuevasHechas, pausa_min: Math.round((ses.pausaMs || 0) / 60000), sesion: S.sesiones, aparcadas: nAparcadas()});
+  const {venc, nuevas} = pendientes(), nAp = nAparcadas();
   app.innerHTML = `<h1>${motivo === 'tiempo' ? 'Tiempo de hoy cumplido' : 'Objetivo de hoy cumplido'}</h1>
   <div class="box"><p style="margin:0"><b>${ses.hechas}</b> tarjetas en ${dur} min · sabías ${ses.hechas ? Math.round(100 * ses.sabia / ses.hechas) : 0} %.</p>
-  <p class="mute small" style="margin:6px 0 0">${venc.length + nuevas.length ? `Quedan ${venc.length + nuevas.length} para hoy.` : 'Hoy no queda nada.'}</p></div>
+  <p class="mute small" style="margin:6px 0 0">${venc.length + nuevas.length ? `Quedan ${venc.length + nuevas.length} para hoy.` : 'Hoy no queda nada.'}</p>
+  ${nAp ? `<p class="mute small" style="margin:6px 0 0">${nAp === 1 ? 'Una se te ha resistido hoy: vuelve' : nAp + ' se te han resistido hoy: vuelven'} mañana, con la cabeza fresca.</p>` : ''}</div>
   ${venc.length + nuevas.length ? '' : masHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}
   <div class="row"><button class="primary" id="otra">Volver</button></div>`;
