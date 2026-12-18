@@ -5239,13 +5239,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200; let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-18e';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-18f';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '32c43163a713', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '831141dff0e3', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5523,8 +5523,31 @@ function siguiente(){
 }
 
 /* ---- pantallas ---- */
-const SIM1 = 'cunda-sim-simulacro-01-c2-' + (PRUEBA ? 'prueba-' : '') + U;
-function sim1Hecho(){ try{ const x = JSON.parse(localStorage.getItem(SIM1)); return !!(x && x.fase === 'fin'); }catch(e){ return false; } }
+/* Simulacros [J, 18-dic 20:56, hilo «Abrir un simulacro cada lunes»]. Ya no hay puerta: el alumno nuevo empieza por las tarjetas.
+   - Simulacro 1: se ofrece (no se exige) cuando lleva SIM1_MIN minutos de tarjetas; antes eran 50 min de examen antes de la primera tarjeta.
+   - Simulacros 2 a SIM_N: uno por semana, cada lunes. El 2 se abre el primer lunes que cae 4 días o más después de su primer día de
+     estudio (quien empieza de lunes a jueves, el lunes siguiente; de viernes a domingo cuenta como si empezara ese lunes) y cada uno
+     de los siguientes, 7 días después. Kevin y Juanma (primer día 14-dic): S2 el 21-dic, S3 el 28-dic, S4 el 4-ene.
+   Nada va por alumno: sale de S.diasEstudio[0]. Se ofrece uno cada vez (el más bajo abierto y sin hacer), en el inicio y al acabar la sesión.
+   Hecho = su página lo guardó en este navegador (fase «fin») o el alumno dijo «Ya lo hice» (S.simFuera; evento sim_saltado). */
+const SIM_N = DATA.sim_n ?? 4, SIM1_MIN = DATA.sim1_min ?? 10;
+const simKey = k => 'cunda-sim-simulacro-0' + k + '-c2-' + (PRUEBA ? 'prueba-' : '') + U;
+function simHecho(k){ if((S.simFuera || {})[k] || (k === 1 && S.sinSim1)) return true;
+  try{ const x = JSON.parse(localStorage.getItem(simKey(k))); return !!(x && x.fase === 'fin'); }catch(e){ return false; } }
+function simDesde(k){   // fecha (AAAA-MM-DD) del lunes en que se abre el simulacro k >= 2; null si aún no ha estudiado ningún día
+  const d0 = (S.diasEstudio || [])[0]; if(!d0) return null;
+  const d = new Date(d0 + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 4); while(d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCDate(d.getUTCDate() + 7 * (k - 2)); return d.toISOString().slice(0, 10); }
+function simAbierto(k){ if(k === 1) return (S.segTotal || 0) >= SIM1_MIN * 60 || (S.diasEstudio || []).length >= 2;
+  const f = simDesde(k); return !!f && hoy() >= f; }
+function simToca(){ for(let k = 1; k <= SIM_N; k++) if(simAbierto(k) && !simHecho(k)) return k; return 0; }
+function simHTML(){ const k = simToca(); if(!k) return '';
+  return `<div class="box" id="sim"><p style="margin:0"><b>${k === 1 ? 'Ya puedes hacer el simulacro 1' : `Simulacro de esta semana: el ${k}`}</b></p>
+  <p class="small" style="margin:6px 0 10px">100 preguntas en 50 minutos, como el examen. ${k === 1 ? 'Sirve para saber de dónde partes.' : 'Hazlo cuando tengas una hora seguida.'}</p>
+  <div class="row"><a class="primary" id="simir" href="../simulacro/${k}/?u=${encodeURIComponent(U)}${PRUEBA ? '&prueba=1' : ''}" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:600">Hacer el simulacro ${k}</a></div>
+  <p style="margin:8px 0 0"><button class="link" id="yalohice" data-k="${k}">Ya lo hice en otro dispositivo</button></p></div>`; }
+function enlazaSim(){ const b = $('#yalohice'); if(!b) return;
+  b.onclick = () => { const k = +b.dataset.k; S.simFuera = S.simFuera || {}; S.simFuera[k] = true; save(); ev('sim_saltado', {n: k}); $('#sim').outerHTML = simHTML(); enlazaSim(); }; }
 function pbar(f, fino){ return `<div class="prog${fino ? ' fino' : ''}"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, f)))}%"></i></div>`; }
 function porTema(){ const m = new Map();
   for(const t of DATA.tarjetas){ const k = t.tema; if(!m.has(k)) m.set(k, {tema: k, nombre: t.tema_corto, total: 0, vistas: 0, firmes: 0});
@@ -5584,7 +5607,7 @@ function apuntaMotiva(a, t, r){   // qué sabía a la primera y qué ha aprendid
   S.primera = S.primera || {};
   if(a.nueva){ S.primera[a.id] = ok ? 1 : 0; if(ok) S.dia.yaSabia = (S.dia.yaSabia || []).concat(a.id); }
   else if(ok && S.primera[a.id] === 0 && !(S.dia.aprendidas || []).includes(a.id) && (S.dia.nuevasIds || []).includes(a.id)) S.dia.aprendidas = (S.dia.aprendidas || []).concat(a.id);
-  S.dia.seg = (S.dia.seg || 0) + Math.min(120, Math.round((Date.now() - a.t0) / 1000)); }
+  const seg = Math.min(120, Math.round((Date.now() - a.t0) / 1000)); S.dia.seg = (S.dia.seg || 0) + seg; S.segTotal = (S.segTotal || 0) + seg; }   // segTotal: abre el simulacro 1 a los SIM1_MIN min
 function barraPrueba(){   // modo prueba de Jorge [14-dic]
   if(document.getElementById('aviso-prueba')) return; const dias = +localStorage.getItem(PKEY_DIAS) || 0, u = encodeURIComponent(U);
   const b = 'font:600 13px Onest,sans-serif;min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer';
@@ -5598,13 +5621,6 @@ function barraPrueba(){   // modo prueba de Jorge [14-dic]
 function inicio(){
   if(PRUEBA) barraPrueba();
   if(!U){ app.innerHTML = `<h1>Cunda</h1><p>Abre el enlace personal que te pasaron (termina en <b>?u=tu-nombre</b>).</p>`; return; }
-  if(!sim1Hecho() && !S.sinSim1){   // decisión 3 (7-dic): el simulacro 1 va antes de empezar y da la orientación
-    app.innerHTML = `<h1>Primero, el simulacro 1</h1>
-    <div class="box"><p style="margin:0">Antes de empezar a estudiar, haz el simulacro 1: 100 preguntas en 50 minutos, como el examen. Sirve para saber de dónde partes.</p></div>
-    <div class="row"><a class="primary" href="../simulacro/1/?u=${encodeURIComponent(U)}${PRUEBA ? '&prueba=1' : ''}" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:12px;font-weight:600">Hacer el simulacro 1</a></div>
-    <p><button class="link" id="yalohice">${PRUEBA ? 'Saltar (modo prueba)' : 'Ya lo hice en otro dispositivo'}</button></p>`;
-    $('#yalohice').onclick = () => { S.sinSim1 = true; save(); ev('sim1_saltado', {}); inicio(); };
-    return; }
   const {venc, nuevas} = pendientes(), n = venc.length + nuevas.length, M = minElegidos(), caben = cabenNuevas(M, venc.length, nuevas.length);
   const repMin = Math.ceil(venc.length * segRepaso() / 60);
   app.innerHTML = `<h1>Estudio de hoy</h1>
@@ -5615,10 +5631,11 @@ function inicio(){
   ${n && conDescanso(M) ? `<p class="mute small" style="margin:6px 0 0">Cunda te para ${DESCANSO_MIN} minutos cada ${BLOQUE_MIN} de estudio.</p>` : ''}</div>
   ${n ? `<div class="row"><button class="primary" id="go">Empezar</button></div>
   <p class="mute small">Cada tarjeta esconde un dato. Intenta recordarlo, mira la respuesta y marca si lo sabías.</p>` : '<p><b>Hoy ya está.</b> Vuelve mañana.</p>' + masHTML()}
+  ${simHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}`;
   app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.minElegidos = +b.dataset.min; save(); inicio(); });
   $('#go') && ($('#go').onclick = () => empezar());
-  enlazaMas();
+  enlazaMas(); enlazaSim();
 }
 /* [J, 18-dic 20:08, hilo «Iterar con los datos nuevos de Kevin y Juanma»] «15 nuevas más» al acabar. Kevin acabó el 17 y el 18-dic por «objetivo» en
    13-15 min (el 18 sin un solo repaso vencido): a 30 nuevas al día, ver las 990 tarjetas son 33 días. El botón sale cuando hoy no queda nada
@@ -5793,9 +5810,10 @@ function terminar(motivo){
   <p class="mute small" style="margin:6px 0 0">${venc.length + nuevas.length ? `Quedan ${venc.length + nuevas.length} para hoy.` : 'Hoy no queda nada.'}</p>
   ${nAp ? `<p class="mute small" style="margin:6px 0 0">${nAp === 1 ? 'Una se te ha resistido hoy: vuelve' : nAp + ' se te han resistido hoy: vuelven'} mañana, con la cabeza fresca.</p>` : ''}</div>
   ${venc.length + nuevas.length ? '' : masHTML()}
+  ${simHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}
   <div class="row"><button class="primary" id="otra">Volver</button></div>`;
-  ses = null; finSes = Date.now(); $('#otra').onclick = inicio; enlazaMas();
+  ses = null; finSes = Date.now(); $('#otra').onclick = inicio; enlazaMas(); enlazaSim();
 }
 addEventListener('keydown', e => { if(!ses || !ses.actual) return; const t = e.target;
   if(e.key === ' ' && !ses.actual.tMostrar && !(t && t.tagName === 'INPUT')){ e.preventDefault(); if(POR_ID[ses.actual.id].tipo !== 'elige') mostrar(); }
