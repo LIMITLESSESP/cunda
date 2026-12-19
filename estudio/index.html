@@ -5246,13 +5246,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200;   /* [J, 19-dic 12:02] 0,7 s «se ve pero muy rápido» en su móvil: 1,2 s */ let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-19b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-19c';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '9929d81f1ed2', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '8c728fde2fbc', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5689,9 +5689,12 @@ function descanso(){
     if(extra > 60000){ const i = fin + 60000; ses.pausaMs = (ses.pausaMs || 0) + (Date.now() - i); ev('pausa', {min: Math.round((Date.now() - i) / 6000) / 10, tarjeta: null, minuto_sesion: Math.round(minSesion() * 10) / 10, origen: 'descanso', fase: 'descanso'}); }
     ses.bloqueIni = new Date(); ses.bloques++; ultAct = Date.now(); reloj = setInterval(pintarBarra, 1000); siguiente(); };
 }
+/* [J, 19-dic 15:38, hilo «Analizar las sugerencias de Juanma»] La cuenta atrás del bloque solo se pinta si la sesión lleva descanso (más de
+   SIN_DESCANSO_MIN elegidos) y dice lo que es: «Descanso en 12:34». Jorge eligió 15 min y veía «Bloque 47:…»: contaba hacia un descanso que
+   desde el 18-dic ya no salta con 45 min o menos. */
 function barra(){ const {venc} = pendientes(), q = Math.round(ses.minElegidos - minSesion()), rep = Math.ceil(venc.length * segRepaso() / 60);
   const l = Math.max(0, Math.round((ses.bloqueIni.getTime() + BLOQUE_MIN * 60000 - Date.now()) / 1000)), f = Math.min(1, minSesion() / ses.minElegidos);
-  return `<div class="bar"><span>${ses.hechas} hechas · ${q > 0 ? `quedan ~${q} min` : rep ? `acabando repasos, ~${rep} min` : 'última'}</span><button class="link" id="bpausa" title="Pausa: tapa la tarjeta y para el reloj" style="padding:0 6px">⏸ Pausa</button><span class="${l < 60 ? 'low' : ''}" title="Tiempo que queda de este bloque">${l ? `Bloque ${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` : 'Descanso al acabar esta'}</span>${pbar(f)}</div>`; }
+  return `<div class="bar"><span>${ses.hechas} hechas · ${q > 0 ? `quedan ~${q} min` : rep ? `acabando repasos, ~${rep} min` : 'última'}</span><button class="link" id="bpausa" title="Pausa: tapa la tarjeta y para el reloj" style="padding:0 6px">⏸ Pausa</button>${conDescanso(ses.minElegidos) ? `<span class="${l < 60 ? 'low' : ''}" title="Tiempo que queda hasta el descanso de ${DESCANSO_MIN} minutos">${l ? `Descanso en ${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` : 'Descanso al acabar esta'}</span>` : ''}${pbar(f)}</div>`; }
 function pintarBarra(){ const b = $('.bar'); if(b && ses && !ses.pausa) b.outerHTML = barra(); }
 addEventListener('click', e => { if(e.target.closest && e.target.closest('#bpausa')) pausar('manual'); });
 function ctx(t){ const a = String(t.art || ''), art = a ? (/^\d/.test(a) ? 'art. ' : '') + esc(a) : '';
