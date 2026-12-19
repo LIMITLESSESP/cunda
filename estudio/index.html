@@ -5239,13 +5239,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200; let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-18h';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-18i';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '1f73d69b52df', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '62df9fb43c8a', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5417,7 +5417,10 @@ function topeRepasos(){ return Math.max(20, Math.round(minDia() * 60 / segRepaso
 function prioridad(ids, ahora){   // capa «ya salió» primero; dentro, lo que más se ha olvidado (menor recuerdo previsto)
   const r = Object.fromEntries(ids.map(id => [id, sched.retrievability(carta(id), ahora, false)]));
   return ids.slice().sort((a, b) => ((POR_ID[a].capa !== 1) - (POR_ID[b].capa !== 1)) || (r[a] - r[b])); }
-function vencidas(ahora){ return Object.keys(S.tarjetas).filter(id => !S.retiradas[id] && POR_ID[id] && !aparcada(id) && new Date(S.tarjetas[id].due) <= ahora); }
+/* [18-dic] El día de hoy se calcula UNA vez, no una por tarjeta (aparcada() llama a hoy(), que formatea una fecha): la barra llama aquí cada
+   segundo y con 410 tarjetas vistas eran 19 ms por segundo, creciendo con cada tarjeta (en un año, ~2.500 tarjetas). Mismo resultado. */
+function vencidas(ahora){ const fallos = (S.dia && S.dia.fecha === hoy() && S.dia.fallos) || {}, t = ahora.getTime();
+  return Object.keys(S.tarjetas).filter(id => !S.retiradas[id] && POR_ID[id] && !(fallos[id] >= TOPE_FALLOS) && new Date(S.tarjetas[id].due).getTime() <= t); }
 function planDia(ahora){
   if(S.dia.plan) return; S.dia.plan = true;
   const v = vencidas(ahora), tope = topeRepasos();
