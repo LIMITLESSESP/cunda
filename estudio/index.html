@@ -40,6 +40,11 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 #mins button.sel{border-color:var(--brasa);color:var(--brasa);font-weight:700}
 mark.dato{background:transparent;color:var(--ok);font-weight:700;border-bottom:2px solid var(--ok)}
 .fila{font-size:15px;color:var(--mute);margin:0 0 16px}
+:root{--n1:light-dark(#b3261e,#f2857c);--n2:light-dark(#a85a00,#f0a550);--n3:light-dark(#5c7a1e,#b5cf6b);--n4:var(--ok)}
+/* [J, 19-dic 12:02] Un color por nota, del rojo (peor) al verde (mejor), en móvil y en ordenador. En pantalla táctil, fuera las pistas de teclado. */
+.rate button[data-r]{--n:var(--n1);color:var(--n);border-color:var(--n);background:color-mix(in srgb,var(--n) 13%,transparent);font-weight:700}
+.rate button[data-r="2"]{--n:var(--n2)}.rate button[data-r="3"]{--n:var(--n3)}.rate button[data-r="4"]{--n:var(--n4)}
+.tactil button small,.tactil button span.small{display:none}
 .rate button{min-height:56px}.rate small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
 .prog{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0 2px}.prog>i{display:block;height:100%;background:var(--ok);border-radius:6px;transition:width .3s}
 .prog.fino{height:6px}.bar{flex-wrap:wrap}.bar .prog{flex-basis:100%;margin:6px 0 0}
@@ -5240,14 +5245,14 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const AUTO_MS = DATA.auto_coincide_ms ?? 700; let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-19a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const AUTO_MS = DATA.auto_coincide_ms ?? 1200;   /* [J, 19-dic 12:02] 0,7 s «se ve pero muy rápido» en su móvil: 1,2 s */ let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
+const PLANTILLA = '2026-12-19b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = 'dc7c49fdf303', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '9929d81f1ed2', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5476,7 +5481,7 @@ function pendientes(ahora = new Date()){
    de móvil solo abre el teclado dentro de un toque, y la siguiente tarjeta llega por un temporizador. Arreglo: al dar a Intro (eso sí es un
    toque) el foco pasa a una casilla invisible que no se destruye; mientras se ve el ✓ el teclado sigue abierto y la tarjeta siguiente lo
    recoge (y lo que se teclee entre medias, también). Si no coincide o la siguiente no se escribe, se suelta y el teclado baja. Solo táctil. */
-const TACTIL = matchMedia('(pointer:coarse)').matches;
+const TACTIL = matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('tactil', TACTIL);
 const KB = document.body.appendChild(Object.assign(document.createElement('input'), {id: 'kb', tabIndex: -1, autocomplete: 'off', autocapitalize: 'off', spellcheck: false})); KB.setAttribute('aria-hidden', 'true');
 let ses = null;   // {ini, fin, min, objetivo, hechas, pos, actual, tMostrar, comprobar, escrita}
 /* [17-dic, hilo «Sacar mejoras de los datos de Juanma»] Pausa por inactividad: más de 3 min sin tocar nada dentro de una tarjeta no cuenta
