@@ -34,6 +34,8 @@ input{font:16px Onest,sans-serif;width:100%;padding:12px;border:1.5px solid var(
 .fr{font-size:clamp(18px,4.6vw,21px);font-weight:600;line-height:1.45;margin:0 0 18px}
 .hueco{display:inline-block;min-width:3em;border-bottom:2px solid var(--brasa);color:var(--brasa)}
 .resp{font-size:20px;font-weight:700;color:var(--ok);margin:0 0 8px}
+.bien{text-align:center;color:var(--ok);font-weight:700;font-size:22px;margin:18px 0 20px}.bien>i{display:block;font-style:normal;font-size:72px;line-height:1}.bien>span{display:block;font-size:15px;margin-bottom:6px}
+#kb{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none}
 .opciones{display:grid;gap:8px;margin:0 0 12px}.opciones button{text-align:left;padding:12px 14px}
 #mins button.sel{border-color:var(--brasa);color:var(--brasa);font-weight:700}
 mark.dato{background:transparent;color:var(--ok);font-weight:700;border-bottom:2px solid var(--ok)}
@@ -5238,14 +5240,14 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
   if(off) window.Date = class extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } }; }
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
-const AUTO_MS = DATA.auto_coincide_ms ?? 1200; let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-18i';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const AUTO_MS = DATA.auto_coincide_ms ?? 700; let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
+const PLANTILLA = '2026-12-19a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '62df9fb43c8a', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = 'dc7c49fdf303', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5470,6 +5472,12 @@ function pendientes(ahora = new Date()){
     nuevas.push(t.id); filas.add(g); cupo--; }
   return {venc, nuevas};
 }
+/* [J, 19-dic, vídeo de su móvil] Al pasar sola, el teclado del móvil se escondía y había que tocar la casilla en cada tarjeta: un navegador
+   de móvil solo abre el teclado dentro de un toque, y la siguiente tarjeta llega por un temporizador. Arreglo: al dar a Intro (eso sí es un
+   toque) el foco pasa a una casilla invisible que no se destruye; mientras se ve el ✓ el teclado sigue abierto y la tarjeta siguiente lo
+   recoge (y lo que se teclee entre medias, también). Si no coincide o la siguiente no se escribe, se suelta y el teclado baja. Solo táctil. */
+const TACTIL = matchMedia('(pointer:coarse)').matches;
+const KB = document.body.appendChild(Object.assign(document.createElement('input'), {id: 'kb', tabIndex: -1, autocomplete: 'off', autocapitalize: 'off', spellcheck: false})); KB.setAttribute('aria-hidden', 'true');
 let ses = null;   // {ini, fin, min, objetivo, hechas, pos, actual, tMostrar, comprobar, escrita}
 /* [17-dic, hilo «Sacar mejoras de los datos de Juanma»] Pausa por inactividad: más de 3 min sin tocar nada dentro de una tarjeta no cuenta
    como estudio. El reloj del bloque se corre ese tiempo (al volver no salta un descanso que ya ha hecho) y los minutos de sesión lo descuentan.
@@ -5689,6 +5697,7 @@ function frente(t){ return esc(t.frente).replace('[…]', '<span class="hueco">�
    no ha salido le regalaría el primer acierto. */
 function lleno(t){ return t.frente.includes('[…]') ? esc(t.frente).replace('[…]', `<mark class="dato">${esc(t.respuesta)}</mark>`) : frente(t); }
 function hermanasVistas(t){ return (POR_GRUPO[t.grupo] || []).filter(id => id !== t.id && POR_ID[id].tipo !== 'elige' && id !== t.de && S.tarjetas[id] && !S.retiradas[id]).slice(0, 3).map(id => POR_ID[id]); }
+function verEscrita(){ if(TACTIL) KB.focus(); mostrar(); if(!(ses && ses.actual && ses.actual.auto) && document.activeElement === KB) KB.blur(); }   // Intro o el botón: los dos son un toque
 function pintarTarjeta(){
   const a = ses.actual, t = POR_ID[a.id];
   app.innerHTML = barra() + `<p class="ctx">${ctx(t)}${a.nueva ? ' · <b>nueva</b>' : ''}</p>
@@ -5700,10 +5709,11 @@ function pintarTarjeta(){
   /* [J, 17-dic 12:17, hilo «Analizar las sugerencias de Juanma»] Piloto de tarjetas de distinguir: el mismo enunciado, a elegir entre su dato y
      los de sus hermanas, como el tribunal (el 47 % de sus opciones falsas son datos hermanos reales). Elegir mal = «No la sabía». */
   if(t.tipo === 'elige') app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { a.elegida = t.opciones[+b.dataset.op]; a.eligeOk = a.elegida === t.respuesta; mostrar(); });
-  if(a.comprobar){ $('#esc').focus(); $('#esc').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); mostrar(); } };
+  if(a.comprobar){ const E = $('#esc'); if(KB.value){ E.value = KB.value; a.tTecla = Date.now(); } KB.value = ''; E.focus();
+    E.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); verEscrita(); } };
     // [17-dic] ¿Lee el enunciado al repetir? Segundos hasta la primera tecla: si empieza a escribir antes de poder leerlo, no lo leyó.
     $('#esc').addEventListener('input', () => { if(!a.tTecla) a.tTecla = Date.now(); }); }
-  if($('#ver')) $('#ver').onclick = mostrar;
+  if($('#ver')) $('#ver').onclick = a.comprobar ? verEscrita : mostrar;
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim();
 // Comprobación escrita (fallo 3 de Antigravity, 7-dic): ya no basta con una letra ni con un trozo cualquiera.
@@ -5745,7 +5755,14 @@ function mostrar(){
      (flechas o 1-4) la puntúa ya con esa nota; «⚑ Esto está mal» o el temario paran la cuenta y dejan los botones de siempre. En pausa, espera.
      Ojo (Kevin): pierde su «Fácil» (una nueva sabida vuelve a ~2 días, no ~8); revisar con sus repasos a 8 días del 20 al 24-dic. */
   const auto = AUTO_MS > 0 && a.comprobar && a.coincide && !sigue && !a.sinAuto;
-  app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
+  /* [J, 19-dic 11:31, tras probarlo él en el móvil] Con 1,2 s y la tarjeta entera en pantalla, «✓ Coincide» iba en letra pequeña y no daba tiempo
+     a leer nada. Si coincide no hay nada que releer (el dato lo acaba de escribir): un ✓ grande con la respuesta, AUTO_MS y siguiente. El
+     enunciado lleno, «No confundir con» y las hermanas se quedan para cuando falla o cuando para la cuenta («⚑ Esto está mal»). */
+  if(auto) app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
+  <p class="bien"><i>✓</i><span>Coincide</span>${esc(t.respuesta)}</p>
+  <p class="small mute" id="auto" style="margin:0 0 12px;text-align:center">Cuenta como «La sabía».</p>
+  <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
+  else app.innerHTML = barra() + `<p class="ctx">${ctx(t)}</p>
   <p class="fr">${lleno(t)}</p>
   <p class="resp">${esc(t.respuesta)}</p>
   ${a.agotado ? `<p class="small" style="color:var(--brasa)"><b>⏱ Se acabó el tiempo:</b> cuenta como «No la sabía». Léela bien; volverá pronto.</p>` : ''}
@@ -5754,16 +5771,16 @@ function mostrar(){
   ${a.comprobar && !a.blanco ? `<p class="small">${a.escrita ? 'Escribiste: «' + esc(a.escrita) + '»' : 'No escribiste nada.'} ${a.agotado ? '' : a.coincide ? '<b>✓ Coincide.</b>' : '<b>✗ No coincide.</b>'}</p>` : ''}
   ${t.hermano ? `<p class="fila"><b>No confundir con:</b> ${esc(t.hermano)}</p>` : `<p class="fila">${esc(t.fila)}</p>`}
   ${(h => h.length ? `<div class="fila"><b>Del mismo artículo:</b>${h.map(x => `<p class="small" style="margin:4px 0 0">${lleno(x)}${x.frente.includes('[…]') ? '' : ' → <b>' + esc(x.respuesta) + '</b>'}</p>`).join('')}</div>` : '')(hermanasVistas(t))}
-  ${auto ? `<p class="small mute" id="auto" style="margin:0 0 12px">Cuenta como «La sabía». Pasa sola a la siguiente…</p>` : sigue ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
+  ${sigue ? `<div class="row"><button class="primary" data-r="1">Seguir <span class="small">(espacio)</span></button></div>` : `<div class="row rate">
     <button data-r="1">No la sabía<small>←</small></button>${bloqueada(a) ? '' : '<button data-r="2">Me costó<small>↓</small></button>' + (tope2(a) ? '' : '<button data-r="3">La sabía<small>→</small></button><button data-r="4">Fácil<small>↑</small></button>')}</div>`}
   ${bloqueada(a) && !sigue ? `<p><button class="link" id="otraspal">Lo escribí bien, con otras palabras</button></p>` : ''}
   ${t.norma === 'doctrina' ? `<p><button class="link" id="temario">📖 Leer esto en un temario</button></p><div id="temariobox"></div>` : ''}
   <p><button class="link" id="mal">⚑ Esto está mal</button></p><div id="malbox"></div>`;
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => calificar(+b.dataset.r));
   clearTimeout(autoT);
-  if(auto){ a.auto = true; const pasaSola = () => { if(!ses || ses.actual !== a || !a.auto) return; if(ses.pausa){ autoT = setTimeout(pasaSola, 300); return; } calificar(3); };
+  if(auto){ a.auto = true; const pasaSola = () => { if(!ses || ses.actual !== a || !a.auto) return; if(ses.pausa){ autoT = setTimeout(pasaSola, 300); return; } calificar(3); if(document.activeElement === KB) KB.blur(); };
     autoT = setTimeout(pasaSola, AUTO_MS);
-    const para = () => { if(!a.auto) return; clearTimeout(autoT); a.auto = false; a.sinAuto = true; a.tMostrar = 0; mostrar(); };   // quiere decir algo de la tarjeta: botones de siempre
+    const para = () => { if(!a.auto) return; clearTimeout(autoT); a.auto = false; a.sinAuto = true; a.tMostrar = 0; KB.blur(); mostrar(); };   // quiere decir algo de la tarjeta: botones de siempre
     ['#mal', '#temario'].forEach(q => { const b = $(q); if(b) b.addEventListener('click', () => { para(); const n = $(q); if(n) n.click(); }, {capture: true, once: true}); }); }
   // [14-dic, hilo «Revisar el primer simulacro de Juanma»] Si lo escrito no coincide, «La sabía» y «Fácil» piden un toque más:
   // el 14-dic Juanma marcó «La sabía» en 9 de 19 que no coincidían (p. ej. «español» por «abuelo o abuela») y Kevin en 4 de 6.
