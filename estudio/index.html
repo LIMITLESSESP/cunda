@@ -5252,7 +5252,7 @@ const PLANTILLA = '2026-12-22b';   // 17-dic: «version» era la del lote y no d
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = '69674765722c', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '3548f82e5fb1', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5524,7 +5524,7 @@ addEventListener('online', enviar); document.addEventListener('visibilitychange'
    lista; cada escritura tiene que ser la versión siguiente a la que hay, así nadie pisa una copia que no ha leído).
    Todo pasa por fusionar(): sin nada aquí, se queda con la copia; con otro aparato por medio, tarjeta a tarjeta manda la respuesta más reciente.
    Nunca se fusiona a media sesión. Si la nube falla, se estudia igual y se reintenta. */
-const NUBE_ID = '', NUBE_CADA_MS = 120000, NUBE_ESPERA_MS = 8000;
+const NUBE_ID = 'cunda-copias', NUBE_CADA_MS = 120000, NUBE_ESPERA_MS = 8000;
 const LKEY = 'cunda-llave-' + U;
 const LLAVE = (() => { const k = (QS.get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''); if(k.length >= 16){ try{ ALMACEN.setItem(LKEY, k); }catch(e){} return k; } try{ return ALMACEN.getItem(LKEY) || ''; }catch(e){ return ''; } })();
 const CKEY = 'cunda-copia-' + (PRUEBA ? 'prueba-' : '') + U + '-' + hashStr(LLAVE).toString(36);   // {n, h} por llave: última versión de la copia vista y huella de lo que llevaba
