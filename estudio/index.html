@@ -5252,7 +5252,7 @@ const PLANTILLA = '2026-12-24c';   // 17-dic: «version» era la del lote y no d
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = 'd83390118d89', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '789eb5520a6a', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5529,24 +5529,25 @@ addEventListener('online', enviar); document.addEventListener('visibilitychange'
    guarda aparte (ajeno) y sube unido. Un 403 se mira: si la versión no ha cambiado, es un rechazo y sale copia_error. */
 const NUBE_ID = 'cunda-copias', NUBE_CADA_MS = 120000, NUBE_ESPERA_MS = 8000;
 const LKEY = 'cunda-llave-' + (PRUEBA ? 'prueba-' : '') + U, LARGO_LLAVE = 20;   // alta() las hace de 20: con otra longitud, el enlace llegó cortado
-const LLAVE_URL = (QS.get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), LLAVE_MALA = QS.has('k') && LLAVE_URL.length !== LARGO_LLAVE;
-const LLAVE = (() => { const k = LLAVE_URL; if(k.length === LARGO_LLAVE){ try{ ALMACEN.setItem(LKEY, k); }catch(e){} return k; } try{ return ALMACEN.getItem(LKEY) || ''; }catch(e){ return ''; } })();
+const LLAVE_URL = (QS.get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), LLAVE_GUARDADA = (() => { try{ return ALMACEN.getItem(LKEY) || ''; }catch(e){ return ''; } })(), LLAVE_MALA = LLAVE_URL.length !== LARGO_LLAVE && (QS.has('k') || (!!LLAVE_GUARDADA && LLAVE_GUARDADA.length !== LARGO_LLAVE));
+const LLAVE = (() => { if(LLAVE_URL.length !== LARGO_LLAVE) return LLAVE_GUARDADA.length === LARGO_LLAVE ? LLAVE_GUARDADA : ''; try{ ALMACEN.setItem(LKEY, LLAVE_URL); }catch(e){} return LLAVE_URL; })();
 const CKEY = 'cunda-copia-' + (PRUEBA ? 'prueba-' : '') + U + '-' + hashStr(LLAVE).toString(36);   // {n, h} por llave: última versión de la copia vista y huella de lo que llevaba
 const NUBE = !!(NUBE_ID && U && LLAVE && (!SINTETICO || PRUEBA) && window.crypto && crypto.subtle);
 const vacio = s => !Object.keys(s.tarjetas || {}).length && !(s.diasEstudio || []).length;
 const POR_TARJETA = ['tarjetas', 'vistas', 'ult', 'atasco', 'fallosTot', 'malas', 'primera'], UNION = ['retiradas', 'simFuera', 'logros'];   // «logros» aún no existe: cuando se construya, {id: fecha}
 const ms = x => x ? new Date(x).getTime() : 0, unidos = (a, b) => [...new Set([...(a || []), ...(b || [])])];
-function fusionar(L, R){   // L = lo de este navegador, R = la copia. A igualdad de hora, manda L
+function fusionar(L, R){   // L = lo de este navegador, R = la copia. A igualdad de hora, una fija, para que los dos aparatos acaben igual
   if(vacio(L)) return Object.assign({}, R, L.minElegidos ? {minElegidos: L.minElegidos} : {});
   const ultima = s => Math.max(0, ...Object.values(s.ult || {}).map(ms)), [A, B] = ultima(R) > ultima(L) ? [R, L] : [L, R];   // A = la más reciente: manda en lo que no es por tarjeta
   const F = Object.assign({}, B, A); POR_TARJETA.forEach(c => { if(L[c] || R[c]) F[c] = {}; });
   for(const id of unidos(Object.keys(L.tarjetas || {}), Object.keys(R.tarjetas || {}))){
-    const l = (L.tarjetas || {})[id], x = !l ? R : (R.tarjetas || {})[id] && ms((R.ult || {})[id]) > ms((L.ult || {})[id]) ? R : L;
+    const l = (L.tarjetas || {})[id], r = (R.tarjetas || {})[id], tl = ms((L.ult || {})[id]), tr = ms((R.ult || {})[id]);
+    const x = !l ? R : r && (tr > tl || (tr === tl && JSON.stringify(r) > JSON.stringify(l))) ? R : L;   // misma hora exacta: gana la misma en los dos aparatos
     POR_TARJETA.forEach(c => { if(x[c] && x[c][id] !== undefined) F[c][id] = x[c][id]; }); }
   UNION.forEach(c => { if(L[c] || R[c]) F[c] = Object.assign({}, R[c], L[c]); });
   F.diasEstudio = unidos(L.diasEstudio, R.diasEstudio).sort(); F.sesiones = Math.max(L.sesiones || 0, R.sesiones || 0); F.segTotal = Math.max(L.segTotal || 0, R.segTotal || 0);
   if(L.dia && R.dia && L.dia.fecha === R.dia.fecha){ const a = A.dia, b = B.dia, d = F.dia = Object.assign({}, b, a);   // el mismo día en dos sitios: ni nuevas de más ni hermanas juntas
-    d.filas = unidos(a.filas, b.filas); if(a.nuevasIds || b.nuevasIds) d.nuevasIds = unidos(a.nuevasIds, b.nuevasIds); ['plan', 'lote'].forEach(c => { if(!(c in a)) delete d[c]; });   // el plan del día es el del más reciente
+    d.filas = unidos(a.filas, b.filas); if(a.nuevasIds || b.nuevasIds) d.nuevasIds = unidos(a.nuevasIds, b.nuevasIds); if(b.lote && !a.lote && !a.extra) delete d.extra; ['plan', 'lote'].forEach(c => { if(!(c in a)) delete d[c]; });   // el plan del día es el del más reciente
     d.nuevas = Math.max(a.nuevas || 0, b.nuevas || 0, (d.nuevasIds || []).length);
     ['fallos', 'cortes'].forEach(c => { if(a[c] || b[c]){ d[c] = Object.assign({}, b[c]); for(const [k, v] of Object.entries(a[c] || {})) d[c][k] = Math.max(v, d[c][k] || 0); } }); }
   return F; }
@@ -5559,19 +5560,22 @@ async function cifrar(txt){ const {k} = await llaves(), iv = crypto.getRandomVal
   if(gz) u = await tubo(u, new CompressionStream('gzip')); return (gz ? 'g' : 'p') + '.' + aB64(iv) + '.' + aB64(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, u))); }
 async function descifrar(z){ const {k} = await llaves(), [m, iv, c] = z.split('.'); let u = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: deB64(iv)}, k, deB64(c)));
   if(m === 'g') u = await tubo(u, new DecompressionStream('gzip')); return new TextDecoder().decode(u); }
-async function pide(metodo, cuerpo){ const {id} = await llaves(), c = new AbortController(), t = setTimeout(() => c.abort(), NUBE_ESPERA_MS);
-  try{ const r = await fetch(`https://firestore.googleapis.com/v1/projects/${NUBE_ID}/databases/(default)/documents/copias/${id}`, {method: metodo, cache: 'no-store', signal: c.signal, headers: cuerpo ? {'Content-Type': 'application/json'} : {}, body: cuerpo}), txt = await r.text(); return {status: r.status, ok: r.ok, txt}; }finally{ clearTimeout(t); } }
+async function pide(metodo, cuerpo){   // el plazo se renueva con cada trozo: una red lenta acaba, una descarga parada se corta
+  const {id} = await llaves(), c = new AbortController(); let t; const plazo = () => { clearTimeout(t); t = setTimeout(() => c.abort(), NUBE_ESPERA_MS); }; plazo();
+  try{ const r = await fetch(`https://firestore.googleapis.com/v1/projects/${NUBE_ID}/databases/(default)/documents/copias/${id}`, {method: metodo, cache: 'no-store', signal: c.signal, headers: cuerpo ? {'Content-Type': 'application/json'} : {}, body: cuerpo});
+    const lector = r.body && r.body.getReader(), d = new TextDecoder(); let txt = ''; while(lector){ plazo(); const x = await lector.read(); if(x.done) break; txt += d.decode(x.value, {stream: true}); }
+    return {status: r.status, ok: r.ok, txt}; }finally{ clearTimeout(t); } }
 async function bajar(){   // {n: 0} = no hay copia; lanza si no se puede saber
   const r = await pide('GET'); if(r.status === 404) return {n: 0}; if(!r.ok) throw new Error('copia ' + r.status);
   const f = JSON.parse(r.txt).fields; if(f.z.stringValue[0] === 'g' && !window.DecompressionStream) throw new Error('navegador antiguo'); const d = JSON.parse(await descifrar(f.z.stringValue)); return {n: +f.n.integerValue, s: d.s, sims: d.sims || {}}; }
 let nLeida = null, ajeno = null, simsNube = {};   // de esta pestaña: última versión leída o escrita, lo de otro aparato aún sin juntar, simulacros de la copia
 function paquete(){ const sims = Object.assign({}, simsNube); for(let k = 1; k <= SIM_N; k++){ const x = ALMACEN.getItem(simKey(k)); if(x && (load(simKey(k)) || {}).fase === 'fin') sims[k] = x; }   // solo los simulacros entregados
   return JSON.stringify({s: ajeno ? fusionar(S, ajeno) : S, sims}); }
-const nubeAviso = e => { if(!nubeAviso.dado){ nubeAviso.dado = true; ev('copia_error', {motivo: String(e && e.message || e).slice(0, 80)}); } };
+const avisados = new Set(), nubeAviso = e => { const motivo = String(e && e.message || e).slice(0, 80); if(!avisados.has(motivo)){ avisados.add(motivo); ev('copia_error', {motivo}); } };   // una vez por motivo: un corte de red no tapa un rechazo
 let nubeOcupada = false, nubeOtra = false, nubeLista = false, nubeUlt = 0, enInicio = false, recuperadas = 0;
 async function subir(){   // deja en la copia lo de ahora; lanza si no se puede
   for(let i = 0; i < 4; i++){ const txt = paquete(), h = String(hashStr(txt)) + txt.length, c = load(CKEY) || {n: 0}; nubeUlt = Date.now();
-    if((c.h === h && c.n === nLeida) || (!nLeida && vacio(S) && !ajeno)) return;   // nada nuevo, o nada que guardar: una copia vacía impediría poner la rehecha
+    if((c.h === h && c.n === nLeida) || (!nLeida && vacio(S) && !ajeno && !Object.keys(S.simFuera || {}).length && txt.endsWith('"sims":{}}'))) return;   // nada nuevo, o nada que guardar: una copia vacía impediría poner la rehecha
     const r = await pide('PATCH', JSON.stringify({fields: {n: {integerValue: String(nLeida + 1)}, z: {stringValue: await cifrar(txt)}, t: {timestampValue: new Date().toISOString()}}}));
     if(r.ok){ nLeida++; store(CKEY, {n: nLeida, h}); return; }
     if(r.status !== 403) throw new Error('copia ' + r.status);
@@ -5581,14 +5585,14 @@ async function subir(){   // deja en la copia lo de ahora; lanza si no se puede
 function leida(R){ nLeida = R.n; simsNube = R.sims || {}; if(R.n) ajeno = R.s; nubeLista = true; }   // otro aparato, otra pestaña o esta misma si se perdió la respuesta
 function otraPestana(){ const G = load(SKEY); if(G && G.tarjetas) S = fusionar(S, G); }   // lo que otra pestaña guardó en este navegador
 function recibir(R){   // sin await: nada puede cambiar S entre medias
-  const era = vacio(S), c = load(CKEY); otraPestana(); const antes = Object.keys(S.tarjetas).length;
-  if(R.n){ S = fusionar(S, R.s); for(const [k, x] of Object.entries(R.sims)) if((load(simKey(+k)) || {}).fase !== 'fin') try{ ALMACEN.setItem(simKey(+k), x); }catch(e){} } if(!vacio(S)) save();
+  const era = vacio(S), c = load(CKEY), de = JSON.stringify(S); let nuevo = false; otraPestana(); const antes = Object.keys(S.tarjetas).length;
+  if(R.n){ S = fusionar(S, R.s); for(const [k, x] of Object.entries(R.sims)) if((load(simKey(+k)) || {}).fase !== 'fin') try{ ALMACEN.setItem(simKey(+k), x); nuevo = true; }catch(e){} } if(!vacio(S)) save();
   leida(R); ajeno = null; if(!c || c.n !== R.n) store(CKEY, {n: R.n}); const mas = Object.keys(S.tarjetas).length - antes; if(era) recuperadas = mas;
-  if(R.n && (mas || !c || c.n !== R.n)) ev(era ? 'copia_recuperada' : 'copia_fusionada', {copia_n: R.n, tarjetas: antes + mas, anadidas: mas}); }
+  if(R.n && (mas || !c || c.n !== R.n)) ev(era ? 'copia_recuperada' : 'copia_fusionada', {copia_n: R.n, tarjetas: antes + mas, anadidas: mas}); return nuevo || JSON.stringify(S) !== de; }   // true = cambia lo que se ve
 async function sincronizar(){   // primero lee; fuera de sesión junta siempre; después sube
   if(!NUBE) return; if(nubeOcupada){ nubeOtra = true; return; } nubeOcupada = true; nubeOtra = false;   // ocupada: se repite al acabar, para no dejar fuera lo último
-  try{ const R = await bajar(); if(ses) leida(R); else { const antes = JSON.stringify(S); recibir(R); if(enInicio && JSON.stringify(S) !== antes) inicio(); }
-    await subir(); }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra) sincronizar(); }
+  try{ const R = await bajar(); if(ses) leida(R); else if(recibir(R) && enInicio) inicio();
+    await subir(); if(ajeno && !ses) nubeOtra = true; }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra) sincronizar(); }
 async function copiar(ya){   // durante la sesión, como mucho cada 2 min
   if(!NUBE || (!ya && Date.now() - nubeUlt < NUBE_CADA_MS)) return; if(nubeOcupada){ if(ya) nubeOtra = true; return; } if(!nubeLista){ nubeUlt = Date.now(); return sincronizar(); }
   nubeOcupada = true; try{ await subir(); }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra || (ajeno && !ses)) sincronizar(); }
@@ -5604,7 +5608,7 @@ function alta(){   // cunda.es/estudio/?alta=nombre: enlace con llave para un al
   const u = QS.get('alta').toLowerCase().replace(/[^a-z0-9_-]/g, ''), k = [...crypto.getRandomValues(new Uint8Array(20))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x & 31]).join('');
   const l = `${location.origin}${location.pathname}?u=${u}&k=${k}`;
   app.innerHTML = u ? `<h1>Enlace de ${esc(u)}</h1><div class="box"><p id="enlace" style="margin:0;word-break:break-all">${l}</p></div><div class="row"><button class="primary" id="copia">Copiar</button></div>
-    <p class="small mute">Mándaselo y guárdalo: si se pierde, su copia no se puede abrir. Cada vez que abres esta página sale uno distinto.</p>` : '<h1>Alta</h1><p>Escribe el nombre al final de la dirección: <b>?alta=nombre</b></p>';
+    <p class="small mute">Antes de mandarlo, abre las altas en las reglas de Firebase (<b>firestore.rules</b>): con ellas cerradas, este alumno no tendría copia. Guarda el enlace: si se pierde, su copia no se puede abrir. Cada vez que abres esta página sale uno distinto.</p>` : '<h1>Alta</h1><p>Escribe el nombre al final de la dirección: <b>?alta=nombre</b></p>';
   if(u) $('#copia').onclick = () => navigator.clipboard.writeText(l).then(() => { $('#copia').textContent = 'Copiado'; }); }
 
 /* ---- cola de la sesión ---- */
