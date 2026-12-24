@@ -5246,13 +5246,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200;   /* [J, 19-dic 12:02] 0,7 s «se ve pero muy rápido» en su móvil: 1,2 s */ let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-24a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-24b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = 'cd719ea396ec', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = 'de3ee4437d25', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5732,8 +5732,14 @@ function barraPrueba(){   // modo prueba de Jorge [14-dic]
   if($('#pr-borra')) $('#pr-borra').onclick = async () => { await (ses ? copiar(true) : sincronizar());   // lo que hace Safari a los 7 días
     Object.keys(localStorage).filter(k => k === SKEY || k === CKEY || k === LKEY || (k.startsWith('cunda-sim-') && k.includes('-prueba-'))).forEach(k => localStorage.removeItem(k)); location.reload(); };
 }
+/* [J, 24-dic 18:12] Juanma retiró la larga v2-T1-22-2 el 22-dic porque el límite se la cortó a los 19 s («no da tiempo a escribir tanto en tan poco
+   tiempo»). Se le devuelve una sola vez: se reconoce por la hora de aquella respuesta. Queda en false (no se borra) para que, al juntar con una
+   copia vieja, mande este navegador. Si la vuelve a retirar, retirada se queda. */
+function devolver(){ const id = 'v2-T1-22-2', u = ms((S.ult || {})[id]), x = S.devueltas || {};
+  if(!(S.retiradas || {})[id] || x[id] || u < Date.UTC(2026, 11, 22, 10, 2) || u > Date.UTC(2026, 11, 22, 10, 4)) return;
+  S.retiradas[id] = false; S.devueltas = Object.assign({}, x, {[id]: true}); save(); ev('tarjeta_devuelta', {tarjeta: id}); }
 function inicio(){
-  enInicio = true; if(PRUEBA) barraPrueba();
+  devolver(); enInicio = true; if(PRUEBA) barraPrueba();
   if(!U){ app.innerHTML = `<h1>Cunda</h1><p>Abre el enlace personal que te pasaron (termina en <b>?u=tu-nombre</b>).</p>`; return; }
   const {venc, nuevas} = pendientes(), n = venc.length + nuevas.length, M = minElegidos(), caben = cabenNuevas(M, venc.length, nuevas.length);
   const repMin = Math.ceil(venc.length * segRepaso() / 60);
