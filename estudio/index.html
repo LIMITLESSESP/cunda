@@ -5246,13 +5246,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200;   /* [J, 19-dic 12:02] 0,7 s «se ve pero muy rápido» en su móvil: 1,2 s */ let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-24a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-24c';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
    (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = 'cd719ea396ec', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = 'b72e89855002', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5485,26 +5485,32 @@ addEventListener('online', enviar); document.addEventListener('visibilitychange'
    aloja la copia ni quien solo sabe el nombre puede leerla. Reglas del servidor: herramientas/firestore.rules (se lee por id exacto, nunca en
    lista; cada escritura tiene que ser la versión siguiente a la que hay, así nadie pisa una copia que no ha leído).
    Todo pasa por fusionar(): sin nada aquí, se queda con la copia; con otro aparato por medio, tarjeta a tarjeta manda la respuesta más reciente.
-   Nunca se fusiona a media sesión. Si la nube falla, se estudia igual y se reintenta. */
+   Nunca se fusiona a media sesión. Si la nube falla, se estudia igual y se reintenta.
+   [24-dic, hilo «Revisar la copia del progreso»] La versión leída es de cada pestaña (nLeida), no del navegador: una pestaña vieja subía su
+   estado antiguo encima del nuevo. Se junta siempre, también con lo que otra pestaña dejó en este navegador; a media sesión, lo ajeno se
+   guarda aparte (ajeno) y sube unido. Un 403 se mira: si la versión no ha cambiado, es un rechazo y sale copia_error. */
 const NUBE_ID = 'cunda-copias', NUBE_CADA_MS = 120000, NUBE_ESPERA_MS = 8000;
-const LKEY = 'cunda-llave-' + U;
-const LLAVE = (() => { const k = (QS.get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''); if(k.length >= 16){ try{ ALMACEN.setItem(LKEY, k); }catch(e){} return k; } try{ return ALMACEN.getItem(LKEY) || ''; }catch(e){ return ''; } })();
+const LKEY = 'cunda-llave-' + (PRUEBA ? 'prueba-' : '') + U, LARGO_LLAVE = 20;   // alta() las hace de 20: con otra longitud, el enlace llegó cortado
+const LLAVE_URL = (QS.get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), LLAVE_GUARDADA = (() => { try{ return ALMACEN.getItem(LKEY) || ''; }catch(e){ return ''; } })(), LLAVE_MALA = LLAVE_URL.length !== LARGO_LLAVE && (QS.has('k') || (!!LLAVE_GUARDADA && LLAVE_GUARDADA.length !== LARGO_LLAVE));
+const LLAVE = (() => { if(LLAVE_URL.length !== LARGO_LLAVE) return LLAVE_GUARDADA.length === LARGO_LLAVE ? LLAVE_GUARDADA : ''; try{ ALMACEN.setItem(LKEY, LLAVE_URL); }catch(e){} return LLAVE_URL; })();
 const CKEY = 'cunda-copia-' + (PRUEBA ? 'prueba-' : '') + U + '-' + hashStr(LLAVE).toString(36);   // {n, h} por llave: última versión de la copia vista y huella de lo que llevaba
 const NUBE = !!(NUBE_ID && U && LLAVE && (!SINTETICO || PRUEBA) && window.crypto && crypto.subtle);
 const vacio = s => !Object.keys(s.tarjetas || {}).length && !(s.diasEstudio || []).length;
 const POR_TARJETA = ['tarjetas', 'vistas', 'ult', 'atasco', 'fallosTot', 'malas', 'primera'], UNION = ['retiradas', 'simFuera', 'logros'];   // «logros» aún no existe: cuando se construya, {id: fecha}
 const ms = x => x ? new Date(x).getTime() : 0, unidos = (a, b) => [...new Set([...(a || []), ...(b || [])])];
-function fusionar(L, R){   // L = lo de este navegador, R = la copia. A igualdad de hora, manda L
+function fusionar(L, R){   // L = lo de este navegador, R = la copia. A igualdad de hora, una fija, para que los dos aparatos acaben igual
   if(vacio(L)) return Object.assign({}, R, L.minElegidos ? {minElegidos: L.minElegidos} : {});
   const ultima = s => Math.max(0, ...Object.values(s.ult || {}).map(ms)), [A, B] = ultima(R) > ultima(L) ? [R, L] : [L, R];   // A = la más reciente: manda en lo que no es por tarjeta
   const F = Object.assign({}, B, A); POR_TARJETA.forEach(c => { if(L[c] || R[c]) F[c] = {}; });
   for(const id of unidos(Object.keys(L.tarjetas || {}), Object.keys(R.tarjetas || {}))){
-    const l = (L.tarjetas || {})[id], x = !l ? R : (R.tarjetas || {})[id] && ms((R.ult || {})[id]) > ms((L.ult || {})[id]) ? R : L;
+    const l = (L.tarjetas || {})[id], r = (R.tarjetas || {})[id], tl = ms((L.ult || {})[id]), tr = ms((R.ult || {})[id]);
+    const x = !l ? R : r && (tr > tl || (tr === tl && JSON.stringify(r) > JSON.stringify(l))) ? R : L;   // misma hora exacta: gana la misma en los dos aparatos
     POR_TARJETA.forEach(c => { if(x[c] && x[c][id] !== undefined) F[c][id] = x[c][id]; }); }
   UNION.forEach(c => { if(L[c] || R[c]) F[c] = Object.assign({}, R[c], L[c]); });
   F.diasEstudio = unidos(L.diasEstudio, R.diasEstudio).sort(); F.sesiones = Math.max(L.sesiones || 0, R.sesiones || 0); F.segTotal = Math.max(L.segTotal || 0, R.segTotal || 0);
   if(L.dia && R.dia && L.dia.fecha === R.dia.fecha){ const a = A.dia, b = B.dia, d = F.dia = Object.assign({}, b, a);   // el mismo día en dos sitios: ni nuevas de más ni hermanas juntas
-    d.filas = unidos(a.filas, b.filas); if(a.nuevasIds || b.nuevasIds) d.nuevasIds = unidos(a.nuevasIds, b.nuevasIds); d.nuevas = Math.max(a.nuevas || 0, b.nuevas || 0, (d.nuevasIds || []).length);
+    d.filas = unidos(a.filas, b.filas); if(a.nuevasIds || b.nuevasIds) d.nuevasIds = unidos(a.nuevasIds, b.nuevasIds); if(b.lote && !a.lote && !a.extra) delete d.extra; ['plan', 'lote'].forEach(c => { if(!(c in a)) delete d[c]; });   // el plan del día es el del más reciente
+    d.nuevas = Math.max(a.nuevas || 0, b.nuevas || 0, (d.nuevasIds || []).length);
     ['fallos', 'cortes'].forEach(c => { if(a[c] || b[c]){ d[c] = Object.assign({}, b[c]); for(const [k, v] of Object.entries(a[c] || {})) d[c][k] = Math.max(v, d[c][k] || 0); } }); }
   return F; }
 const deB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), aB64 = u => { let r = ''; for(let i = 0; i < u.length; i += 32768) r += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(r); };
@@ -5516,46 +5522,55 @@ async function cifrar(txt){ const {k} = await llaves(), iv = crypto.getRandomVal
   if(gz) u = await tubo(u, new CompressionStream('gzip')); return (gz ? 'g' : 'p') + '.' + aB64(iv) + '.' + aB64(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, u))); }
 async function descifrar(z){ const {k} = await llaves(), [m, iv, c] = z.split('.'); let u = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: deB64(iv)}, k, deB64(c)));
   if(m === 'g') u = await tubo(u, new DecompressionStream('gzip')); return new TextDecoder().decode(u); }
-async function pide(metodo, cuerpo){ const {id} = await llaves(), c = new AbortController(), t = setTimeout(() => c.abort(), NUBE_ESPERA_MS);
-  try{ return await fetch(`https://firestore.googleapis.com/v1/projects/${NUBE_ID}/databases/(default)/documents/copias/${id}`, {method: metodo, cache: 'no-store', signal: c.signal, headers: cuerpo ? {'Content-Type': 'application/json'} : {}, body: cuerpo}); }finally{ clearTimeout(t); } }
+async function pide(metodo, cuerpo){   // el plazo se renueva con cada trozo: una red lenta acaba, una descarga parada se corta
+  const {id} = await llaves(), c = new AbortController(); let t; const plazo = () => { clearTimeout(t); t = setTimeout(() => c.abort(), NUBE_ESPERA_MS); }; plazo();
+  try{ const r = await fetch(`https://firestore.googleapis.com/v1/projects/${NUBE_ID}/databases/(default)/documents/copias/${id}`, {method: metodo, cache: 'no-store', signal: c.signal, headers: cuerpo ? {'Content-Type': 'application/json'} : {}, body: cuerpo});
+    const lector = r.body && r.body.getReader(), d = new TextDecoder(); let txt = ''; while(lector){ plazo(); const x = await lector.read(); if(x.done) break; txt += d.decode(x.value, {stream: true}); }
+    return {status: r.status, ok: r.ok, txt}; }finally{ clearTimeout(t); } }
 async function bajar(){   // {n: 0} = no hay copia; lanza si no se puede saber
   const r = await pide('GET'); if(r.status === 404) return {n: 0}; if(!r.ok) throw new Error('copia ' + r.status);
-  const f = (await r.json()).fields, d = JSON.parse(await descifrar(f.z.stringValue)); return {n: +f.n.integerValue, s: d.s, sims: d.sims || {}}; }
-function paquete(){ const sims = {}; for(let k = 1; k <= SIM_N; k++){ const x = ALMACEN.getItem(simKey(k)); if(x && (load(simKey(k)) || {}).fase === 'fin') sims[k] = x; }   // solo los simulacros entregados
-  return JSON.stringify({s: S, sims}); }
-const nubeAviso = e => { if(!nubeAviso.dado){ nubeAviso.dado = true; ev('copia_error', {motivo: String(e && e.message || e).slice(0, 80)}); } };
+  const f = JSON.parse(r.txt).fields; if(f.z.stringValue[0] === 'g' && !window.DecompressionStream) throw new Error('navegador antiguo'); const d = JSON.parse(await descifrar(f.z.stringValue)); return {n: +f.n.integerValue, s: d.s, sims: d.sims || {}}; }
+let nLeida = null, ajeno = null, simsNube = {};   // de esta pestaña: última versión leída o escrita, lo de otro aparato aún sin juntar, simulacros de la copia
+function paquete(){ const sims = Object.assign({}, simsNube); for(let k = 1; k <= SIM_N; k++){ const x = ALMACEN.getItem(simKey(k)); if(x && (load(simKey(k)) || {}).fase === 'fin') sims[k] = x; }   // solo los simulacros entregados
+  return JSON.stringify({s: ajeno ? fusionar(S, ajeno) : S, sims}); }
+const avisados = new Set(), nubeAviso = e => { const motivo = String(e && e.message || e).slice(0, 80); if(!avisados.has(motivo)){ avisados.add(motivo); ev('copia_error', {motivo}); } };   // una vez por motivo: un corte de red no tapa un rechazo
 let nubeOcupada = false, nubeOtra = false, nubeLista = false, nubeUlt = 0, enInicio = false, recuperadas = 0;
-async function subir(){   // true = la copia lleva lo de ahora
-  const txt = paquete(), h = String(hashStr(txt)) + txt.length, c = load(CKEY) || {n: 0}; if(c.h === h) return true; nubeUlt = Date.now();
-  const r = await pide('PATCH', JSON.stringify({fields: {n: {integerValue: String(c.n + 1)}, z: {stringValue: await cifrar(txt)}, t: {timestampValue: new Date().toISOString()}}}));
-  if(r.status === 403) return false; if(!r.ok) throw new Error('copia ' + r.status);   // 403 = la versión no es la siguiente: escribió otro
-  store(CKEY, {n: c.n + 1, h}); return true; }
+async function subir(){   // deja en la copia lo de ahora; lanza si no se puede
+  for(let i = 0; i < 4; i++){ const txt = paquete(), h = String(hashStr(txt)) + txt.length, c = load(CKEY) || {n: 0}; nubeUlt = Date.now();
+    if((c.h === h && c.n === nLeida) || (!nLeida && vacio(S) && !ajeno && !Object.keys(S.simFuera || {}).length && txt.endsWith('"sims":{}}'))) return;   // nada nuevo, o nada que guardar: una copia vacía impediría poner la rehecha
+    const r = await pide('PATCH', JSON.stringify({fields: {n: {integerValue: String(nLeida + 1)}, z: {stringValue: await cifrar(txt)}, t: {timestampValue: new Date().toISOString()}}}));
+    if(r.ok){ nLeida++; store(CKEY, {n: nLeida, h}); return; }
+    if(r.status !== 403) throw new Error('copia ' + r.status);
+    const R = await bajar(); if(R.n === nLeida) throw new Error('copia 403 rechazada');   // 403 sin que nadie haya escrito: no es otro aparato
+    leida(R); }
+  throw new Error('copia 403 repetida'); }
+function leida(R){ nLeida = R.n; simsNube = R.sims || {}; if(R.n) ajeno = R.s; nubeLista = true; }   // otro aparato, otra pestaña o esta misma si se perdió la respuesta
+function otraPestana(){ const G = load(SKEY); if(G && G.tarjetas) S = fusionar(S, G); }   // lo que otra pestaña guardó en este navegador
 function recibir(R){   // sin await: nada puede cambiar S entre medias
-  const antes = Object.keys(S.tarjetas).length, era = vacio(S);
-  if(R.n){ S = fusionar(S, R.s); save(); for(const [k, x] of Object.entries(R.sims)) if((load(simKey(+k)) || {}).fase !== 'fin') try{ ALMACEN.setItem(simKey(+k), x); }catch(e){} }
-  store(CKEY, {n: R.n}); const mas = Object.keys(S.tarjetas).length - antes; if(era) recuperadas = mas;
-  if(R.n) ev(era ? 'copia_recuperada' : 'copia_fusionada', {copia_n: R.n, tarjetas: antes + mas, anadidas: mas}); }
-async function sincronizar(){   // fuera de sesión: primero lee, junta si hace falta y sube
-  if(!NUBE || ses) return; if(nubeOcupada){ nubeOtra = true; return; } nubeOcupada = true; nubeOtra = false;   // ocupada: se repite al acabar, para no dejar fuera lo último
-  try{ for(let i = 0; i < 3; i++){ const R = await bajar(); if(ses) break;
-      const c = load(CKEY); if(R.n !== (c ? c.n : 0)) { recibir(R); if(enInicio) inicio(); }
-      nubeLista = true; if(await subir()) break; } }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra) sincronizar(); }
-async function copiar(ya){   // durante la sesión: solo sube, como mucho cada 2 min; si otro escribió antes, espera al final
-  if(!NUBE || !nubeLista || nubeOcupada || (!ya && Date.now() - nubeUlt < NUBE_CADA_MS)) return; nubeOcupada = true; let bien = true;
-  try{ bien = await subir(); }catch(e){ nubeAviso(e); } nubeOcupada = false; if((!bien || nubeOtra) && !ses) sincronizar(); }
+  const era = vacio(S), c = load(CKEY), de = JSON.stringify(S); let nuevo = false; otraPestana(); const antes = Object.keys(S.tarjetas).length;
+  if(R.n){ S = fusionar(S, R.s); for(const [k, x] of Object.entries(R.sims)) if((load(simKey(+k)) || {}).fase !== 'fin') try{ ALMACEN.setItem(simKey(+k), x); nuevo = true; }catch(e){} } if(!vacio(S)) save();
+  leida(R); ajeno = null; if(!c || c.n !== R.n) store(CKEY, {n: R.n}); const mas = Object.keys(S.tarjetas).length - antes; if(era) recuperadas = mas;
+  if(R.n && (mas || !c || c.n !== R.n)) ev(era ? 'copia_recuperada' : 'copia_fusionada', {copia_n: R.n, tarjetas: antes + mas, anadidas: mas}); return nuevo || JSON.stringify(S) !== de; }   // true = cambia lo que se ve
+async function sincronizar(){   // primero lee; fuera de sesión junta siempre; después sube
+  if(!NUBE) return; if(nubeOcupada){ nubeOtra = true; return; } nubeOcupada = true; nubeOtra = false;   // ocupada: se repite al acabar, para no dejar fuera lo último
+  try{ const R = await bajar(); if(ses) leida(R); else if(recibir(R) && enInicio) inicio();
+    await subir(); if(ajeno && !ses) nubeOtra = true; }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra) sincronizar(); }
+async function copiar(ya){   // durante la sesión, como mucho cada 2 min
+  if(!NUBE || (!ya && Date.now() - nubeUlt < NUBE_CADA_MS)) return; if(nubeOcupada){ if(ya) nubeOtra = true; return; } if(!nubeLista){ nubeUlt = Date.now(); return sincronizar(); }
+  nubeOcupada = true; try{ await subir(); }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra || (ajeno && !ses)) sincronizar(); }
 document.addEventListener('visibilitychange', () => { if(document.hidden) copiar(true); else if(!ses) sincronizar(); });
 async function arrancar(){
   if(!NUBE || !vacio(S)){ inicio(); return sincronizar(); }
   app.innerHTML = '<h1>Cunda</h1><p id="buscando">Buscando tu progreso…</p>';   // navegador vacío: antes de enseñar «0 vistas», mirar si hay copia
   try{ const R = await bajar(); if(R.n) recibir(R); inicio(); sincronizar(); }
-  catch(e){ nubeAviso(e); app.innerHTML = `<h1>Cunda</h1><div class="box"><p style="margin:0"><b>No he podido comprobar si tienes progreso guardado.</b></p><p class="small mute" style="margin:6px 0 0">Mira que tengas conexión y prueba otra vez. Lo guardado no se ha perdido.</p></div>
+  catch(e){ nubeAviso(e); app.innerHTML = `<h1>Cunda</h1><div class="box"><p style="margin:0"><b>No he podido comprobar si tienes progreso guardado.</b></p><p class="small mute" style="margin:6px 0 0">${/antiguo/.test(e.message) ? 'Este navegador es antiguo: actualiza el sistema o abre tu enlace en otro aparato.' : 'Mira que tengas conexión y prueba otra vez.'} Lo guardado no se ha perdido.</p></div>
     <div class="row"><button class="primary" id="otravez">Probar otra vez</button></div><p><button class="link" id="sinesperar">Estudiar sin esperar</button></p>`;
     $('#otravez').onclick = arrancar; $('#sinesperar').onclick = inicio; } }
 function alta(){   // cunda.es/estudio/?alta=nombre: enlace con llave para un alumno nuevo (la llave se crea aquí y no se envía a ningún sitio)
   const u = QS.get('alta').toLowerCase().replace(/[^a-z0-9_-]/g, ''), k = [...crypto.getRandomValues(new Uint8Array(20))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x & 31]).join('');
   const l = `${location.origin}${location.pathname}?u=${u}&k=${k}`;
   app.innerHTML = u ? `<h1>Enlace de ${esc(u)}</h1><div class="box"><p id="enlace" style="margin:0;word-break:break-all">${l}</p></div><div class="row"><button class="primary" id="copia">Copiar</button></div>
-    <p class="small mute">Mándaselo y guárdalo: si se pierde, su copia no se puede abrir. Cada vez que abres esta página sale uno distinto.</p>` : '<h1>Alta</h1><p>Escribe el nombre al final de la dirección: <b>?alta=nombre</b></p>';
+    <p class="small mute">Antes de mandarlo, abre las altas en las reglas de Firebase (<b>firestore.rules</b>): con ellas cerradas, este alumno no tendría copia. Guarda el enlace: si se pierde, su copia no se puede abrir. Cada vez que abres esta página sale uno distinto.</p>` : '<h1>Alta</h1><p>Escribe el nombre al final de la dirección: <b>?alta=nombre</b></p>';
   if(u) $('#copia').onclick = () => navigator.clipboard.writeText(l).then(() => { $('#copia').textContent = 'Copiado'; }); }
 
 /* ---- cola de la sesión ---- */
@@ -5739,7 +5754,7 @@ function inicio(){
   const repMin = Math.ceil(venc.length * segRepaso() / 60);
   app.innerHTML = `<h1>Estudio de hoy</h1>
   ${recuperadas ? `<div class="box" id="recuperado"><p style="margin:0"><b>Tu progreso está aquí.</b> Hemos recuperado tus ${recuperadas} tarjetas.</p></div>` : ''}
-  ${NUBE_ID && !LLAVE && !SINTETICO && vacio(S) ? `<div class="box" id="sinllave"><p class="small" style="margin:0">¿Ya habías estudiado aquí? Abre tu enlace completo, el que lleva <b>&amp;k=</b>, y tu progreso vuelve solo.</p></div>` : ''}
+  ${LLAVE_MALA ? `<div class="box" id="llavemala"><p class="small" style="margin:0"><b>Tu enlace está incompleto.</b> Ábrelo otra vez desde el mensaje original para ver y guardar tu progreso.</p></div>` : NUBE_ID && !LLAVE && !SINTETICO && vacio(S) ? `<div class="box" id="sinllave"><p class="small" style="margin:0">¿Ya habías estudiado aquí? Abre tu enlace completo, el que lleva <b>&amp;k=</b>, y tu progreso vuelve solo.</p></div>` : ''}
   ${n ? `<p style="margin:0 0 8px"><b>¿Cuánto tiempo tienes hoy?</b></p><div class="row" id="mins" style="flex-wrap:wrap;gap:8px">${OPC_MIN.map(m => `<button data-min="${m}"${m === M ? ' class="sel" aria-pressed="true"' : ''} style="flex:0 0 auto;min-width:64px">${m} min</button>`).join('')}</div>` : ''}
   <div class="box"><p style="margin:0" id="cabe">${n ? (venc.length ? `En ${M} min: tus <b>${venc.length}</b> repasos${repMin > M ? ` (unos ${repMin} min: hoy se pasa del tiempo)` : ''}${nuevas.length ? ` y <b>${caben}</b> de ${nuevas.length} nuevas` : ''}.` : `En ${M} min caben <b>${caben}</b> de tus ${nuevas.length} nuevas.`) : '<b>0</b> tarjetas para hoy.'}</p>
   ${n && nuevas.length && caben < nuevas.length ? `<p class="small mute" style="margin:6px 0 0">Si se te dan bien, entrarán más; si fallas, alguna menos.</p>` : ''}
@@ -5766,7 +5781,7 @@ function masHTML(){ const rep = quedanFuera() ? `<p class="mute small">¿Te sobr
   return rep + (n ? `<p class="mute small">¿Con ganas de más? Puedes adelantar tarjetas nuevas.</p><div class="row"><button id="masn">${n} nuevas más</button></div>` : ''); }
 let reloj = null;
 function empezar(){
-  enInicio = false; recuperadas = 0;
+  enInicio = false; recuperadas = 0; otraPestana();
   const {venc, nuevas} = pendientes(), ini = new Date();
   ses = {ini, bloqueIni: ini, bloques: 1, objetivo: venc.length + nuevas.length, hechas: 0, sabia: 0, pos: 0, minElegidos: minElegidos(), nuevasHechas: 0};
   S.sesiones = (S.sesiones || 0) + 1; nuevoDia(); S.dia.empezado = true; save();
