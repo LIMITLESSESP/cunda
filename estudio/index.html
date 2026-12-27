@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- Cunda · estudio (Alfa, 10-dic-2026). Tarjetas de un dato con FSRS (retención 0,90), sesión con objetivo del día en bloques de 25 min con descanso, tarjetas nuevas tema a tema,
      comprobación escrita en 1 de cada 10, y cada repaso a PostHog (el estado se puede rehacer desde ahí).
-     Se genera con herramientas/estudio-generar.py en el repositorio privado cunda-contenido. No editar a mano. -->
+     Se genera con herramientas/estudio-generar.py en el repositorio privado cunda-contenido. No editar a mano.
+     Esta página es pública: aquí no se nombra a alumnos ni se cuentan sus datos. Los motivos con datos van en cunda-contenido, registro/. -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -5247,12 +5248,12 @@ const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: 
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200;   /* [J, 19-dic 12:02] 0,7 s «se ve pero muy rápido» en su móvil: 1,2 s */ let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
 const PLANTILLA = '2026-12-24d';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
-/* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Actualización sola. Kevin estudió el 17 y el 18-dic con la página del 15
-   (pestaña del iPad abierta, nunca recargada) y no le llegó nada de lo publicado después. Ahora, fuera de sesión y al volver a la pestaña,
+/* [18-dic] Actualización sola. Una pestaña que se queda abierta días sin recargarse sigue con la página vieja y no recibe nada de lo
+   publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = 'b0c1eb03c693', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = 'f149a5258e88', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5261,7 +5262,7 @@ async function mirarVersion(){
     if(!m || m[1] === HUELLA || ses || sessionStorage.getItem('cunda-recarga') === m[1]) return;
     sessionStorage.setItem('cunda-recarga', m[1]); ev('recarga', {de: HUELLA, a: m[1]}); await enviar(); recargar(); }catch(e){} }
 document.addEventListener('visibilitychange', () => { if(!document.hidden) mirarVersion(); }); addEventListener('pageshow', () => mirarVersion());
-/* [J, 17-dic, hilo «Sacar mejoras de los datos de Juanma»] Experimento de duración del bloque: cada persona y día, al azar (hash de usuario + fecha
+/* [J, 17-dic] Experimento de duración del bloque: cada persona y día, al azar (hash de usuario + fecha
    de Madrid), bloque de 25 o de 50 min; el descanso sigue en 5. Dentro de la sesión se mezclan repasos y nuevas para que el minuto no se confunda
    con el tipo de tarjeta. Medida: recuerdo real − recuerdo previsto por FSRS por tramo de 10 min de bloque, segundos por tarjeta y recuerdo al
    día siguiente de las nuevas según el minuto en que se aprendieron (repaso lleva bloque_min y minuto_bloque). */
@@ -5281,9 +5282,9 @@ const ALMACEN = localStorage;   // modo prueba: claves aparte (prueba-), se borr
 function load(k){ try{ return JSON.parse(ALMACEN.getItem(k)); }catch(e){ return null; } }
 function store(k, v){ try{ ALMACEN.setItem(k, JSON.stringify(v)); }catch(e){} }
 const hoy = (d = new Date()) => d.toLocaleDateString('sv-SE', {timeZone: 'Europe/Madrid'});
-/* [J, 17-dic, hilo «Analizar las sugerencias de Juanma»] Grupo de hermanas = tema + norma + número de artículo. Desde v2, fila_id = id y la regla
-   «una fila por día» ya no separaba a las hermanas: 141 pares iban seguidos y en ~35 el enunciado de una dice la respuesta de la otra
-   (Juanma marcó «La sabía» en 4 de 7). Ahora dos tarjetas del mismo grupo no entran el mismo día. Sin artículo, cada tarjeta es su grupo. */
+/* [J, 17-dic] Grupo de hermanas = tema + norma + número de artículo. Desde v2, fila_id = id y la regla
+   «una fila por día» ya no separaba a las hermanas: 141 pares iban seguidos y en ~35 el enunciado de una dice la respuesta de la otra,
+   así que la segunda se acierta sin saberla. Ahora dos tarjetas del mismo grupo no entran el mismo día. Sin artículo, cada tarjeta es su grupo. */
 function grupoDe(t){ const a = String(t.art || ''), r = /art\./.test(a) ? a.slice(a.lastIndexOf('art.') + 4).trim() : a.replace(/^[A-Z]{2,5}\s+/, '');
   const m = r.match(/^(\d+)(\s*bis)?(?=$|[.\s])/);   // «27.1», «CE 14.1», «LOPJ art. 55», «LO 4/2015 art. 36.6», «16 bis.2» -> número; anexos y doctrina, sin grupo
   return m ? `${String(t.tema)}|${t.norma || ''}|${m[1]}${m[2] ? 'bis' : ''}` : t.fila_id || t.id; }
@@ -5343,44 +5344,41 @@ const MIN_SUELO = 45, SEG_DEF = 15, MAS = 50;
 function minDia(){ return Math.max(MIN_SUELO, minElegidos()); }
 const mediana = v => { const s = v.slice().sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };   // 17-dic: antes v[len>>1], con número par cogía el de arriba
 function segRepaso(){ const v = S.seg || []; return v.length >= 20 ? Math.min(40, Math.max(6, mediana(v))) : SEG_DEF; }
-/* Estimación de minutos de la pantalla de inicio (14-dic, hilo «Revisar el primer simulacro de Juanma»): antes era 12 s por tarjeta
-   y a Juanma le dijo «unos 6 min» para 30 nuevas que le llevaron 35 (Kevin, 13). Ahora: repasos × sus segundos por repaso +
+/* Estimación de minutos de la pantalla de inicio (14-dic): antes era 12 s por tarjeta, igual para todos,
+   y se quedaba muy corta, porque una nueva se ve varias veces el primer día y cada persona lleva su ritmo. Ahora: repasos × sus segundos por repaso +
    nuevas × sus segundos por tarjeta nueva (todas sus pasadas del día, medianas de sus últimas sesiones; hasta tenerlas,
    DATA.seg_nueva por usuario o 45 s) + los descansos. */
 const SEG_NUEVA_DEF = 45;   // hasta que la primera sesión dé su ritmo propio (S.segNueva)
 function segNueva(){ const v = S.segNueva || []; return v.length ? Math.min(180, Math.max(10, mediana(v))) : SEG_NUEVA_DEF; }
-/* [J, 17-dic 12:17, hilo «Analizar las sugerencias de Juanma»] Tiempo elegido: en vez de predecir cuánto durará (ningún día acertó: Kevin 13 min
-   dichos y 34 hechos; Juanma 35 y 25), el alumno elige cuánto tiene hoy y Cunda mete lo que cabe. Los repasos van siempre; una nueva entra
+/* [J, 17-dic 12:17] Tiempo elegido: en vez de predecir cuánto durará (la predicción fallaba por exceso y por defecto), el alumno elige cuánto tiene hoy y Cunda mete lo que cabe. Los repasos van siempre; una nueva entra
    solo si, con lo que queda por repasar, cabe en el tiempo que falta (cada nueva cuesta sus segundos por nueva, con sus repeticiones).
    Se acaba al cumplirse el tiempo y no quedar repasos vencidos. El tiempo incluye los descansos. «Quedan ~N min» en la barra. */
 const OPC_MIN = [15, 20, 30, 45, 60, 90];
 function minElegidos(){ return S.minElegidos || 30; }
-/* [18-dic, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Sin descanso obligatorio si el tiempo elegido es de SIN_DESCANSO_MIN o menos.
-   Juanma lo dejó en el descanso del minuto 25 el 16 y el 17-dic con tarjetas pendientes; el 18, sin descanso (bloque de 50, 30 min elegidos),
-   acabó y volvió una hora después. Con 30 min elegidos y bloque de 25, el descanso caía a 5 min del final. El experimento de bloques queda
+/* [18-dic] Sin descanso obligatorio si el tiempo elegido es de SIN_DESCANSO_MIN o menos.
+   En una sesión corta, el descanso es una invitación a dejarlo con tarjetas pendientes. Con 30 min elegidos y bloque de 25, el descanso caía a 5 min del final. El experimento de bloques queda
    para quien elija más de 45 min. */
 const SIN_DESCANSO_MIN = 45;
 function conDescanso(min){ return min > SIN_DESCANSO_MIN; }
 function descansosEn(min){ return conDescanso(min) ? Math.floor(min / (BLOQUE_MIN + DESCANSO_MIN)) * DESCANSO_MIN : 0; }
-/* [18-dic, mismo hilo] Tope de fallos por tarjeta y día. El 18-dic Juanma hizo 207 pasadas y 157 fueron repeticiones del mismo día: 12 tarjetas
-   se llevaron 80 pasadas y 23 de 60 min (una, 12 veces), fallando con el dato de otra tarjeta de la sesión; las nuevas del 17 con 3 pasadas o más
-   no se recordaron mejor el 18 (6/9) que las de 2 (9/12). Ahora, a la TOPE_FALLOS.ª vez que se falla en el día, la tarjeta se aparca: no vuelve a
+/* [18-dic] Tope de fallos por tarjeta y día. Sin tope, unas pocas tarjetas se llevan buena parte de la sesión: se fallan con el dato de otra
+   tarjeta de la misma sesión, y repetirlas más veces ese día no hace que se recuerden mejor al siguiente. Ahora, a la TOPE_FALLOS.ª vez que se falla en el día, la tarjeta se aparca: no vuelve a
    salir hoy y mañana entra como vencida (FSRS no se toca: sigue en aprendizaje). Además, al cumplirse el tiempo elegido la sesión acaba aunque
    queden repeticiones de hoy; los repasos de otros días siguen yendo siempre.
-   Marcha atrás: si el recuerdo al día siguiente de las aparcadas cae 10 puntos bajo el de las demás falladas (16/22 = 73 % el 18-dic). */
+   Marcha atrás: si el recuerdo al día siguiente de las aparcadas cae 10 puntos bajo el de las demás falladas (cifra de partida, en el registro privado). */
 const TOPE_FALLOS = 3;
 function fallosHoy(id){ return (S.dia && S.dia.fecha === hoy() && S.dia.fallos && S.dia.fallos[id]) || 0; }
 function aparcada(id){ return fallosHoy(id) >= TOPE_FALLOS; }
-/* [J, 22-dic 11:28, hilo «Iterar con los datos nuevos de Kevin y Juanma»] Tarjetas atascadas. Una tarjeta es, como mucho, una pregunta del examen: el 20 y
-   el 21-dic Juanma gastó 1 de cada 5 min en tarjetas que ya había fallado 4 veces, y cada una le costó en dos días lo mismo que una nueva.
+/* [J, 22-dic 11:28] Tarjetas atascadas. Una tarjeta es, como mucho, una pregunta del examen, y una que ya se ha fallado 4 veces sigue
+   costando en dos días lo mismo que una nueva.
    Falla por confundirla con otra, así que repetirla seguido no la arregla. Regla, por persona:
    - Al ATASCO.fallos.º fallo acumulado queda atascada: descansa 3 días; si al volver falla, 7; después, 15 siempre. Las que han caído 2 veces o más en
      oficiales (`of2`) esperan la mitad. Los cortes del tiempo límite (22 a 24-dic, ya quitado) no cuentan como fallo aquí.
    - Vuelve para ELEGIR entre su respuesta y dos falsas: primero las que esa persona escribió mal, luego las de la tarjeta (`falsas`).
    - Dos aciertos en días distintos: al día siguiente se escribe otra vez y sigue su calendario normal. Si se vuelve a atascar, sigue por el descanso siguiente.
    Mientras está atascada no pasa por FSRS ni cuenta en la rampa (elegir no mide lo mismo que escribir). La fecha manda: todo va en `due`.
-   Quien ya estudiaba no tiene la cuenta: se aproxima con la dificultad de FSRS (con 193 tarjetas de Juanma, ≥ 9,8 eran las 29 con 4 fallos o más y
-   1 de las 164 con menos), y no se atasca ninguna hasta que la vuelva a fallar.
+   Quien ya estudiaba no tiene la cuenta: se aproxima con la dificultad de FSRS (≥ 9,8 equivale a 4 fallos o más,
+   comprobado con respuestas reales), y no se atasca ninguna hasta que la vuelva a fallar.
    Marcha atrás: si en los simulacros falla las atascadas claramente más que las demás vistas, se quita la regla. */
 const ATASCO = Object.assign({fallos: 4, esperas: [3, 7, 15], tras_acierto: 2, aciertos: 2, al_volver: 2}, DATA.atasco || {});
 function atascada(id){ const x = S.atasco && S.atasco[id]; return !!(x && x.activa); }
@@ -5397,8 +5395,8 @@ function pasoAtascada(id, c, r, ahora){ const x = S.atasco[id];
   x.activa = false; S.fallosTot = S.fallosTot || {}; S.fallosTot[id] = ATASCO.al_volver;   // de vuelta: dos fallos más y descansa otra vez
   return cartaEn(Object.assign({}, c, {stability: Math.max(1, c.stability || 0)}), 1, ahora); }
 function apuntaMala(id, txt){ txt = String(txt || '').trim().slice(0, 60); if(!txt) return; S.malas = S.malas || {}; S.malas[id] = (S.malas[id] || []).concat(txt).slice(-6); }
-/* Lo que escribió mal solo sirve de opción si es un dato que encaja en el hueco; si no, delata la correcta o confunde. Probado con los errores
-   reales de Juanma y Kevin (22-dic): «4» salía como «4.ª», «2 dias» junto a «cinco días», «la ley» para «siempre […]». Por eso:
+/* Lo que escribió mal solo sirve de opción si es un dato que encaja en el hueco; si no, delata la correcta o confunde. Probado con errores
+   reales (22-dic): «4» salía como «4.ª», «2 dias» junto a «cinco días», «la ley» para «siempre […]». Por eso:
    - una cantidad se escribe como la respuesta (en cifra o en letra) y solo compite con otra de su clase (con unidad de tiempo o sin ella);
    - un texto tiene que ser la respuesta de otra tarjeta o una de sus falsas («no me acuerdo» no) y empezar igual (artículo, preposición o nada);
    - nunca algo que la página daría por bueno, ni un trozo de la respuesta, ni al revés. */
@@ -5432,17 +5430,17 @@ function cabenNuevas(min, nRep, nNuevas){ const act = min - descansosEn(min) - n
 function estimaMin(nRep, nNuevas){ const act = (nRep * segRepaso() + nNuevas * segNueva()) / 60;
   return Math.max(1, Math.round(act + Math.floor(act / BLOQUE_MIN) * DESCANSO_MIN)); }
 /* [J, 24-dic 17:25] Sin tiempo límite por tarjeta. El experimento B11 (14-dic: media baraja con cuenta atrás desde el día de estudio 8) se cerró:
-   del 22 al 24-dic cortó 17 de 206 respuestas de Juanma y las apuntó como «No la sabía», 12 de ellas mientras escribía. El tiempo de respuesta
+   cortaba respuestas a medio escribir y las apuntaba como «No la sabía». El tiempo de respuesta
    se sigue midiendo en `repaso` (seg_primera_tecla, seg_hasta_ver, seg_hasta_nota). Lo aprendido: registro/experimento-limite-tiempo-2026-12-24.md.
    Quedan S.tiempos y S.dia.cortes en lo guardado de quien ya estudiaba: no los lee nadie. `agotado` solo lo pone reconstruir-progreso.js al
-   volver a pasar aquellas 17. */
+   volver a pasar aquellos cortes. */
 function hashStr(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function topeRepasos(){ return Math.max(20, Math.round(minDia() * 60 / segRepaso())); }
 function prioridad(ids, ahora){   // las atascadas, al final (22-dic); capa «ya salió» primero; dentro, lo que más se ha olvidado (menor recuerdo previsto)
   const r = Object.fromEntries(ids.map(id => [id, sched.retrievability(carta(id), ahora, false)]));
   return ids.slice().sort((a, b) => (atascada(a) - atascada(b)) || ((POR_ID[a].capa !== 1) - (POR_ID[b].capa !== 1)) || (r[a] - r[b])); }
 /* [18-dic] El día de hoy se calcula UNA vez, no una por tarjeta (aparcada() llama a hoy(), que formatea una fecha): la barra llama aquí cada
-   segundo y con 410 tarjetas vistas eran 19 ms por segundo, creciendo con cada tarjeta (en un año, ~2.500 tarjetas). Mismo resultado. */
+   segundo y con cientos de tarjetas vistas eran ~20 ms por segundo, creciendo con cada tarjeta (en un año, ~2.500 tarjetas). Mismo resultado. */
 function vencidas(ahora){ const fallos = (S.dia && S.dia.fecha === hoy() && S.dia.fallos) || {}, t = ahora.getTime();
   return Object.keys(S.tarjetas).filter(id => !S.retiradas[id] && POR_ID[id] && !(fallos[id] >= TOPE_FALLOS) && new Date(S.tarjetas[id].due).getTime() <= t); }
 function planDia(ahora){
@@ -5595,10 +5593,10 @@ function pendientes(ahora = new Date()){
 const TACTIL = matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('tactil', TACTIL);
 const KB = document.body.appendChild(Object.assign(document.createElement('input'), {id: 'kb', tabIndex: -1, autocomplete: 'off', autocapitalize: 'off', spellcheck: false})); KB.setAttribute('aria-hidden', 'true');
 let ses = null;   // {ini, fin, min, objetivo, hechas, pos, actual, tMostrar, comprobar, escrita}
-/* [17-dic, hilo «Sacar mejoras de los datos de Juanma»] Pausa por inactividad: más de 3 min sin tocar nada dentro de una tarjeta no cuenta
+/* [17-dic] Pausa por inactividad: más de 3 min sin tocar nada dentro de una tarjeta no cuenta
    como estudio. El reloj del bloque se corre ese tiempo (al volver no salta un descanso que ya ha hecho) y los minutos de sesión lo descuentan.
-   El 16-dic Juanma dejó una tarjeta abierta 27 min; al volver le saltó el descanso de 5 min y lo dejó con 5 nuevas por hacer. */
-/* [J, 17-dic 12:17, hilo «Analizar las sugerencias de Juanma»] Pausa visible y con botón. Antes: el bloque seguía bajando en pantalla, con menos
+   Sin esto, dejar una tarjeta abierta un rato hacía saltar el descanso al volver, con tarjetas aún por hacer. */
+/* [J, 17-dic 12:17] Pausa visible y con botón. Antes: el bloque seguía bajando en pantalla, con menos
    de 3 min fuera todo contaba como estudio. Ahora una pausa (botón «Pausa» o 90 s sin tocar) tapa la tarjeta y para el bloque y la barra; al
    seguir, se descuenta de todo (bloque, minutos de sesión, segundos de la tarjeta). Si la pestaña estuvo oculta o el navegador durmió los relojes, se descuenta igual al volver. */
 const INACTIVO_MS = 90000; let ultAct = Date.now();
@@ -5654,7 +5652,7 @@ function siguiente(){
    - Simulacro 1: se ofrece (no se exige) cuando lleva SIM1_MIN minutos de tarjetas; antes eran 50 min de examen antes de la primera tarjeta.
    - Simulacros 2 a SIM_N: uno por semana, cada lunes. El 2 se abre el primer lunes que cae 4 días o más después de su primer día de
      estudio (quien empieza de lunes a jueves, el lunes siguiente; de viernes a domingo cuenta como si empezara ese lunes) y cada uno
-     de los siguientes, 7 días después. Kevin y Juanma (primer día 14-dic): S2 el 21-dic, S3 el 28-dic, S4 el 4-ene.
+     de los siguientes, 7 días después. Ejemplo: quien empieza un lunes 14 hace el 2 el lunes 21, el 3 el 28, y así.
    Nada va por alumno: sale de S.diasEstudio[0]. Se ofrece uno cada vez (el más bajo abierto y sin hacer), en el inicio y al acabar la sesión.
    Hecho = su página lo guardó en este navegador (fase «fin») o el alumno dijo «Ya lo hice» (S.simFuera; evento sim_saltado). */
 const SIM_N = DATA.sim_n ?? 4, SIM1_MIN = DATA.sim1_min ?? 10;
@@ -5685,7 +5683,7 @@ function progresoHTML(){ const pt = porTema(), total = pt.reduce((a, e) => a + e
   <div class="temas">${pt.map(e => `<span>Tema ${esc(String(e.tema).replace(/\D+$/, ''))}</span>${pbar(e.vistas / (e.total || 1), true)}<span class="mute">${e.vistas}/${e.total}</span>`).join('')}</div>`; }
 /* ---- Sensación de progreso (modo prueba de Jorge, 15-dic; hilo «Definir el progreso y la motivación del alumno»;
    análisis en la carpeta del proyecto analisis/progreso-motivacion-2026-12-15.md). Solo con ?prueba=1 o si DATA.motiva es true
-   (para todos); a Kevin y Juanma no les cambia nada hasta que Jorge lo decida.
+   (para todos); a los alumnos no les cambia nada hasta que Jorge lo decida.
    [J, 15-dic 20:43] Sin nota ni «si el examen fuera hoy» (el S1-S4 mide la capa «ya salió»). [J, 15-dic 21:20] Ni «dominas X de 27»:
    una barra con el % del temario que se despliega en una barra por tema.
    % de un tema = Σ recuerdo que FSRS prevé hoy de sus tarjetas ÷ tarjetas del tema (lo no visto cuenta 0; lo ya sabido cuenta).
@@ -5747,8 +5745,8 @@ function barraPrueba(){   // modo prueba de Jorge [14-dic]
   if($('#pr-borra')) $('#pr-borra').onclick = async () => { await (ses ? copiar(true) : sincronizar());   // lo que hace Safari a los 7 días
     Object.keys(localStorage).filter(k => k === SKEY || k === CKEY || k === LKEY || (k.startsWith('cunda-sim-') && k.includes('-prueba-'))).forEach(k => localStorage.removeItem(k)); location.reload(); };
 }
-/* [J, 24-dic 18:12] Juanma retiró la larga v2-T1-22-2 el 22-dic porque el límite se la cortó a los 19 s («no da tiempo a escribir tanto en tan poco
-   tiempo»). Se le devuelve una sola vez: se reconoce por la hora de aquella respuesta. Queda en false (no se borra) para que, al juntar con una
+/* [J, 24-dic 18:12] La larga v2-T1-22-2 se pudo retirar solo porque el tiempo límite, ya quitado, no daba para escribirla. Si fue así, se
+   devuelve una sola vez: se reconoce por la hora de aquella respuesta. Queda en false (no se borra) para que, al juntar con una
    copia vieja, mande este navegador. Si la vuelve a retirar, retirada se queda. */
 function devolver(){ const id = 'v2-T1-22-2', u = ms((S.ult || {})[id]), x = S.devueltas || {};
   if(!(S.retiradas || {})[id] || x[id] || u < Date.UTC(2026, 11, 22, 10, 2) || u > Date.UTC(2026, 11, 22, 10, 4)) return;
@@ -5774,10 +5772,10 @@ function inicio(){
   $('#go') && ($('#go').onclick = () => empezar());
   enlazaMas(); enlazaSim();
 }
-/* [J, 18-dic 20:08, hilo «Iterar con los datos nuevos de Kevin y Juanma»] «15 nuevas más» al acabar. Kevin acabó el 17 y el 18-dic por «objetivo» en
-   13-15 min (el 18 sin un solo repaso vencido): a 30 nuevas al día, ver las 990 tarjetas son 33 días. El botón sale cuando hoy no queda nada
+/* [J, 18-dic 20:08] «15 nuevas más» al acabar. Quien acaba el objetivo en pocos minutos se quedaba sin nada que hacer: a 30 nuevas al día,
+   ver las 990 tarjetas son 33 días. El botón sale cuando hoy no queda nada
    (ni repasos ni nuevas) y no es día de rescate; sube el cupo SOLO de hoy (S.dia.extra), no toca DATA.nuevas_dia ni la rampa. Evento `mas_nuevas`.
-   Criterio: si lo pulsa 2 de 4 días o más, se le sube el cupo. */
+   Criterio: si alguien lo pulsa 2 de 4 días o más, se le sube el cupo. */
 const MAS_NUEVAS = 15;
 function sinVer(){ return DATA.tarjetas.filter(t => !S.tarjetas[t.id] && !S.retiradas[t.id]).length; }
 function masNuevas(){ nuevoDia(); S.dia.extra = (S.dia.extra || 0) + MAS_NUEVAS; save(); ev('mas_nuevas', {n: MAS_NUEVAS, extra_hoy: S.dia.extra, nuevas_hoy: S.dia.nuevas, cupo: cupoDia()}); }
@@ -5808,7 +5806,7 @@ function descanso(){
     if(extra > 60000){ const i = fin + 60000; ses.pausaMs = (ses.pausaMs || 0) + (Date.now() - i); ev('pausa', {min: Math.round((Date.now() - i) / 6000) / 10, tarjeta: null, minuto_sesion: Math.round(minSesion() * 10) / 10, origen: 'descanso', fase: 'descanso'}); }
     ses.bloqueIni = new Date(); ses.bloques++; ultAct = Date.now(); reloj = setInterval(pintarBarra, 1000); siguiente(); };
 }
-/* [J, 19-dic 15:38, hilo «Analizar las sugerencias de Juanma»] La cuenta atrás del bloque solo se pinta si la sesión lleva descanso (más de
+/* [J, 19-dic 15:38] La cuenta atrás del bloque solo se pinta si la sesión lleva descanso (más de
    SIN_DESCANSO_MIN elegidos) y dice lo que es: «Descanso en 12:34». Jorge eligió 15 min y veía «Bloque 47:…»: contaba hacia un descanso que
    desde el 18-dic ya no salta con 45 min o menos. */
 function barra(){ const {venc} = pendientes(), q = Math.round(ses.minElegidos - minSesion()), rep = Math.ceil(venc.length * segRepaso() / 60);
@@ -5819,7 +5817,7 @@ addEventListener('click', e => { if(e.target.closest && e.target.closest('#bpaus
 function ctx(t){ const a = String(t.art || ''), art = a ? (/^\d/.test(a) ? 'art. ' : '') + esc(a) : '';
   return `Tema ${esc(String(t.tema).replace(/\D+$/, ''))} · ${esc(t.tema_corto || '')}<br><b class="apt">${esc(t.apartado || '')}${t.apartado && art ? ' · ' : ''}${art}</b>`; }
 function frente(t){ return esc(t.frente).replace('[…]', '<span class="hueco">…</span>'); }
-/* [J, 17-dic 12:17, hilo «Analizar las sugerencias de Juanma»] Al ver la respuesta, el enunciado entero con el dato en su sitio (se lee la frase
+/* [J, 17-dic 12:17] Al ver la respuesta, el enunciado entero con el dato en su sitio (se lee la frase
    completa, no solo el hueco) y, debajo, lo que ya ha visto del mismo artículo. Solo hermanas ya vistas: enseñar la respuesta de una que aún
    no ha salido le regalaría el primer acierto. */
 function lleno(t){ return t.frente.includes('[…]') ? esc(t.frente).replace('[…]', `<mark class="dato">${esc(t.respuesta)}</mark>`) : frente(t); }
@@ -5832,7 +5830,7 @@ function pintarTarjeta(){
   ${a.comprobar ? `<p class="small mute" style="margin:0 0 6px">Esta vez, escríbela antes de verla:</p><input id="esc" autocomplete="off" autocapitalize="off" spellcheck="false"><div style="height:12px"></div>` : ''}
   ${a.opciones ? `<p class="small mute" style="margin:0 0 6px">${a.atasc ? 'Esta se te resiste. ¿Cuál es?' : '¿Cuál es? Ojo: las otras son datos del mismo artículo.'}</p><div class="opciones">${a.opciones.map((o, i) => `<button data-op="${i}">${esc(o)}</button>`).join('')}</div>`
     : `<div class="row"><button class="primary" id="ver">Ver la respuesta <span class="small">(espacio)</span></button></div>`}`;
-  /* [J, 17-dic 12:17, hilo «Analizar las sugerencias de Juanma»] Piloto de tarjetas de distinguir: el mismo enunciado, a elegir entre su dato y
+  /* [J, 17-dic 12:17] Piloto de tarjetas de distinguir: el mismo enunciado, a elegir entre su dato y
      los de sus hermanas, como el tribunal (el 47 % de sus opciones falsas son datos hermanos reales). Elegir mal = «No la sabía». */
   if(a.opciones) app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { a.elegida = a.opciones[+b.dataset.op]; a.eligeOk = a.elegida === t.respuesta; mostrar(); });
   if(a.comprobar){ const E = $('#esc'); if(KB.value){ E.value = KB.value; a.tTecla = Date.now(); } KB.value = ''; E.focus();
@@ -5862,8 +5860,8 @@ function cotejo(escrita, respuesta){
   const ok = (R.length <= 2 ? hits === R.length : pct >= 0.66) && E.length <= 2 * R.length + 4;
   return {ok, pct}; }
 const bloqueada = a => a.comprobar && !a.coincide && !a.otrasPalabras;   // «Me costó»/«La sabía»/«Fácil» ocultos hasta confirmar «otras palabras»
-// [17-dic, hilo «Sacar mejoras de los datos de Juanma»] Con «otras palabras», como mucho «Me costó»: el 16-dic, 3 de 6 «otras palabras»
-// de Juanma eran errores («no anula» por «no altera»…) y las del 14-dic con «La sabía» sin coincidir se recordaron 3 de 8 a los 2 días.
+// [17-dic] Con «otras palabras», como mucho «Me costó»: parte de lo que se da por bueno así son errores («no anula» por «no altera»…),
+// y lo marcado «La sabía» sin coincidir se olvida pronto.
 const tope2 = a => a.comprobar && !a.coincide && !!a.otrasPalabras;
 // [J, 15-dic 20:43, propuesta de Antigravity] Si no coincide, solo «No la sabía» u «Otras palabras»: tampoco «Me costó».
 function mostrar(){
@@ -5871,16 +5869,16 @@ function mostrar(){
   const repinta = (a.otrasPalabras || a.sinAuto) && a.tMostrar0; a.tMostrar = repinta ? a.tMostrar0 : Date.now(); a.tMostrar0 = a.tMostrar;
   if(a.comprobar && !repinta) a.escrita = ($('#esc') || {}).value || '';
   if(a.comprobar){ const c = [t.respuesta].concat(t.acepta || []).map(r => cotejo(a.escrita, r)).sort((x, y) => y.ok - x.ok || y.pct - x.pct)[0]; a.coincide = c.ok; a.coincidePct = c.pct; } else a.coincide = null;   // v2: también las respuestas aceptadas
-  // [J, 15-dic 20:14, hilo «Analizar el feedback de las tarjetas de hoy»] En blanco = «No la sabía», sin elegir: el 15-dic hubo 37
-  // respuestas en blanco puntuadas «Me costó» (Kevin 26, Juanma 11) y FSRS las daba por recordadas.
+  // [J, 15-dic 20:14, hilo «Analizar el feedback de las tarjetas de hoy»] En blanco = «No la sabía», sin elegir: si no,
+  // una respuesta en blanco puntuada «Me costó» le consta a FSRS como recordada.
   a.blanco = a.comprobar && !String(a.escrita || '').trim();
   a.eligeMal = !!a.opciones && !a.eligeOk;
   const sigue = a.blanco || a.eligeMal;
-  /* [J, 18-dic 20:40, hilo «Reducir a la mitad lo que tiene que hacer el alumno»] Si lo escrito coincide, se puntúa sola. Del 14 al 18-dic, con lo
-     escrito coincidiendo, Juanma pulsó «La sabía» en 273 de 275 y Kevin «Fácil» en 96 de 101: el botón era costumbre de cada uno, no información
-     de la tarjeta, y era el 52 % de las pasadas. Ahora: «✓ Coincide», AUTO_MS para verlo, nota «La sabía» y siguiente tarjeta. Una tecla de nota
+  /* [J, 18-dic 20:40, hilo «Reducir a la mitad lo que tiene que hacer el alumno»] Si lo escrito coincide, se puntúa sola. Con lo
+     escrito coincidiendo, cada persona pulsaba casi siempre el mismo botón: era costumbre, no información de la tarjeta, y un toque de más en
+     buena parte de las pasadas. Ahora: «✓ Coincide», AUTO_MS para verlo, nota «La sabía» y siguiente tarjeta. Una tecla de nota
      (flechas o 1-4) la puntúa ya con esa nota; «⚑ Esto está mal» o el temario paran la cuenta y dejan los botones de siempre. En pausa, espera.
-     Ojo (Kevin): pierde su «Fácil» (una nueva sabida vuelve a ~2 días, no ~8); revisar con sus repasos a 8 días del 20 al 24-dic. */
+     Ojo: quien pulsaba «Fácil» lo pierde (una nueva sabida vuelve a ~2 días, no ~8); la revisión, en el registro privado. */
   const vuelve = a.atasc ? `Volverá dentro de ${esperaAtasco(a.id, S.atasco[a.id].nivel + 1)} días.` : fallosTotal(a.id) + 1 >= ATASCO.fallos ? `Se te está resistiendo: descansa unos días y volverá${t.tipo === 'corta' ? ' para que elijas' : ''}.` : 'Volverá pronto.';
   const auto = AUTO_MS > 0 && ((a.comprobar && a.coincide) || (a.atasc && a.eligeOk)) && !sigue && !a.sinAuto;
   /* [J, 19-dic 11:31, tras probarlo él en el móvil] Con 1,2 s y la tarjeta entera en pantalla, «✓ Coincide» iba en letra pequeña y no daba tiempo
@@ -5909,8 +5907,8 @@ function mostrar(){
     autoT = setTimeout(pasaSola, AUTO_MS);
     const para = () => { if(!a.auto) return; clearTimeout(autoT); a.auto = false; a.sinAuto = true; a.tMostrar = 0; KB.blur(); mostrar(); };   // quiere decir algo de la tarjeta: botones de siempre
     ['#mal', '#temario'].forEach(q => { const b = $(q); if(b) b.addEventListener('click', () => { para(); const n = $(q); if(n) n.click(); }, {capture: true, once: true}); }); }
-  // [14-dic, hilo «Revisar el primer simulacro de Juanma»] Si lo escrito no coincide, «La sabía» y «Fácil» piden un toque más:
-  // el 14-dic Juanma marcó «La sabía» en 9 de 19 que no coincidían (p. ej. «español» por «abuelo o abuela») y Kevin en 4 de 6.
+  // [14-dic] Si lo escrito no coincide, «La sabía» y «Fácil» piden un toque más: al verla escrita es fácil dar por sabida una que se falló
+  // (p. ej. «español» por «abuelo o abuela»).
   if($('#otraspal')) $('#otraspal').onclick = () => { a.otrasPalabras = true; a.tMostrar = 0; mostrar(); };
   // Prueba de puerta falsa (J, 12-dic): ¿piden temario propio en los temas sin ley? Se cuenta el clic; no hay temario detrás.
   if($('#temario')) $('#temario').onclick = () => { if(!a.temarioPedido){ a.temarioPedido = true; ev('temario_pedido', {tarjeta: a.id, fila_id: t.fila_id, tema: t.tema}); }

@@ -151,7 +151,7 @@ const VARS = {c2:'Dos pasadas · tarjetas o «Ver todas»', d:'Papel + plantilla
 const VK = Object.keys(VARS);
 const V = (()=>{ if(MODO && !PROTO) return MODO; let v = (QS.get('v') || QS.get('variant') || MODO || 'c2').toLowerCase(); if(v==='c') v='c2'; return VARS[v] ? v : 'c2'; })();
 const PRINT = QS.has('print');
-const FIJO = (MODO && !PROTO) || (QS.has('u') && (QS.has('v') || QS.has('variant')));   // enlace para Kevin o Juanma: sin selector
+const FIJO = (MODO && !PROTO) || (QS.has('u') && (QS.has('v') || QS.has('variant')));   // enlace de un alumno: sin selector
 const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30);
 const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (U || 'anon');
 const QKEY = 'cunda-cola-' + (U || 'anon');
