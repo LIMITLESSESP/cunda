@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- Portada mínima (17-dic-2026). Sustituye a la app de intervalos de noviembre, retirada por decisión de Jorge.
-     Es neutra a propósito: la marca se está definiendo aparte. Un enlace con ?u= o ?prueba= que llegue aquí se manda a /estudio/ con la misma consulta. -->
+<!-- Portada. Un enlace con ?u= o ?prueba= que llegue aquí se manda a /estudio/ con la misma consulta: no quitar el primer script. -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#ff9e42">
 <title>Cunda</title>
 <script>
 (function () {
@@ -14,19 +14,78 @@
 })();
 </script>
 <style>
-@font-face{font-family:"Onest";src:url("/fonts/onest.woff2") format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fbf8f3,#171513);--ink:light-dark(#1d1b18,#f1ece4);--mute:light-dark(#655e55,#a59d92)}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif}
-main{max-width:520px;padding:24px}
-h1{font-size:clamp(32px,8vw,44px);line-height:1.1;margin:0 0 12px;font-weight:700}
-p{margin:0;color:var(--mute)}
+@font-face{font-family:"Google Sans Flex";src:url(fonts/google-sans-flex.woff2) format("woff2");font-weight:300 700;font-display:swap}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html{background:#ff9e42}
+body{margin:0;color:#141413;font:500 18px/1.4 "Google Sans Flex",system-ui,sans-serif;overflow-x:hidden}
+.fondo{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;background:linear-gradient(115deg,#ff9e42,#ffb978 38%,#e0e9f4 58%,#2cb2ee)}
+canvas{display:block;width:100%;height:100%}
+main{--m:clamp(22px,4.6vw,84px);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:clamp(22px,3.4vw,48px) var(--m) clamp(24px,3.4vw,48px)}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:16px}
+p,h1{margin:0}
+.marca{font-size:clamp(24px,2.1vw,34px);line-height:1;font-weight:700;letter-spacing:-.035em}
+.estado{padding:.5em 1em .56em;background:#141413;color:#FAF9F5;border-radius:99px;font-size:clamp(15px,1.15vw,18px);line-height:1;font-weight:600;white-space:nowrap}
+.grande{margin:auto 0;padding:clamp(12px,5vh,64px) 0}
+h1{font-size:min(9.7vw,19vh);line-height:.93;font-weight:650;letter-spacing:-.045em}
+.movil{display:none}
+.pie{align-self:flex-end;text-align:right;font-size:clamp(15px,1.05vw,18px);line-height:1.35}
+@media(max-aspect-ratio:1/1){.movil{display:inline}.ancho{display:none}h1{font-size:16vw}}
 </style>
 </head>
 <body>
+<div class="fondo" id="fondo" aria-hidden="true"><canvas></canvas></div>
 <main>
-<h1>Cunda</h1>
-<p>En pruebas con un grupo cerrado.</p>
+<header class="cab"><p class="marca">Cunda</p><p class="estado">En desarrollo</p></header>
+<div class="grande"><h1>Opositar <br class="movil">está <br class="ancho">a&nbsp;punto <br class="movil">de&nbsp;cambiar.</h1></div>
+<p class="pie">¿Estás dentro?<br>Entra con tu enlace de siempre</p>
 </main>
+<script>
+// El fondo: trama de puntos en ondas naranja, blanco y turquesa, a pantalla completa. Detrás de las frases la trama se aclara para que se lean. Sin WebGL queda el degradado del CSS.
+(function () {
+  var s = document.getElementById('fondo'), c = s.querySelector('canvas'), quieto = matchMedia('(prefers-reduced-motion:reduce)');
+  var gl = c.getContext('webgl', {antialias: false}), on = 0, mx = .5, my = .5, x = .5, y = .5, h = 0, z, m, T1, T2, T3, tres = document.querySelector('.marca'), uno = document.querySelector('h1'), dos = document.querySelector('.pie');
+  if (gl) {
+    var p = gl.createProgram();
+    [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [gl.FRAGMENT_SHADER, `precision highp float;uniform vec4 z;uniform vec4 m;uniform vec4 g1;uniform vec4 g2;uniform vec4 g3;
+const vec3 N=vec3(1.,.62,.259),T=vec3(.173,.698,.933),B=vec3(.878,.914,.957);
+float en(vec2 e,vec4 g,float b){vec2 d=max(g.xy-e,e-g.zw);return 1.-smoothstep(0.,b,max(d.x,d.y));}
+void main(){vec2 q=vec2(gl_FragCoord.x,z.y*z.z-gl_FragCoord.y)/z.z;float p=clamp(z.x/130.,4.2,8.);vec2 e=floor(q/p+.5)*p;vec2 w=e/max(z.x,z.y)*6.2;float t=z.w;
+ float o=sin(w.x*1.3+t*.7+sin(w.y*2.6-t*.5)*1.1),f=sin(w.x*2.1+w.y*2.8+o*1.7-t*.9);
+ float s=.42+.5*sin(w.x*.62+w.y*.5+o*.55-t*.32+3.4);vec3 c=s<.5?mix(N,B,smoothstep(.3,.5,s)):mix(B,T,smoothstep(.56,.78,s));
+ float D=length(e-m.xy),L=m.z*max(0.,1.-D/(z.x*.2));float k=max(0.,1.-abs(f)*2.1);
+ float letras=max(.8*en(e,g1,46.),max(.97*en(e,g2,40.),.9*en(e,g3,34.)));
+ float r=(.16+k*.95)*p*.56*(1.-L)*(1.-letras),R=L*p*.56;vec2 d=abs(q-e);float g=max(d.x,d.y);vec3 v=c;
+ if(r>.25&&g<r)v=c*vec3(.62,.58,.62);if(L>.02&&g<R)v=vec3(1.);gl_FragColor=vec4(v,1.);}`]].forEach(function (x) {
+      var o = gl.createShader(x[0]); gl.shaderSource(o, x[1]); gl.compileShader(o); gl.attachShader(p, o);
+    });
+    gl.linkProgram(p);
+    if (gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      var a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      z = gl.getUniformLocation(p, 'z'); m = gl.getUniformLocation(p, 'm'); T1 = gl.getUniformLocation(p, 'g1'); T2 = gl.getUniformLocation(p, 'g2'); T3 = gl.getUniformLocation(p, 'g3');
+    } else gl = null;
+  }
+  if (!gl) c.remove();
+  addEventListener('pointermove', function (e) { if (e.pointerType === 'touch') return; var r = s.getBoundingClientRect(); mx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); my = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); on = 1; });
+  document.documentElement.addEventListener('pointerleave', function () { on = 0; });
+  function pinta(ms) {
+    var q = quieto.matches, t = q ? 3 : ms / 1000 % 2000, w = c.clientWidth, H = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * H || 1)));
+    x += ((on ? mx : .5) - x) * .1; y += ((on ? my : .5) - y) * .1; h += (on - h) * .08;
+    if (gl && w) {
+      if (c.width !== Math.round(w * d) || c.height !== Math.round(H * d)) { c.width = Math.round(w * d); c.height = Math.round(H * d); gl.viewport(0, 0, c.width, c.height); }
+      gl.uniform4f(z, w, H, d, t); var r = uno.getBoundingClientRect(), k = dos.getBoundingClientRect(), v = tres.getBoundingClientRect(); gl.uniform4f(T3, v.left, v.top, v.right, v.bottom); gl.uniform4f(T1, r.left, r.top, r.right, r.bottom); gl.uniform4f(T2, k.left, k.top, k.right, k.bottom);
+      gl.uniform4f(m, x * w, y * H, q ? 0 : h, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (!q) requestAnimationFrame(pinta);
+  }
+  requestAnimationFrame(pinta);
+  document.fonts && document.fonts.ready.then(function () { if (quieto.matches) requestAnimationFrame(pinta); });
+  addEventListener('scroll', function () { if (quieto.matches) requestAnimationFrame(pinta); }, {passive: true});
+  addEventListener('resize', function () { if (quieto.matches) requestAnimationFrame(pinta); });
+  quieto.addEventListener('change', function () { if (!quieto.matches) requestAnimationFrame(pinta); });
+})();
+</script>
 <script>
 // La app de noviembre registraba un service worker en la raíz; aquí se retira por si sigue en algún navegador.
 if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
