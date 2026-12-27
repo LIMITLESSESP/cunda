@@ -154,7 +154,7 @@ const VARS = {c2:'Dos pasadas · tarjetas o «Ver todas»', d:'Papel + plantilla
 const VK = Object.keys(VARS);
 const V = (()=>{ if(MODO && !PROTO) return MODO; let v = (QS.get('v') || QS.get('variant') || MODO || 'c2').toLowerCase(); if(v==='c') v='c2'; return VARS[v] ? v : 'c2'; })();
 const PRINT = QS.has('print');
-const FIJO = (MODO && !PROTO) || (QS.has('u') && (QS.has('v') || QS.has('variant')));   // enlace para Kevin o Juanma: sin selector
+const FIJO = (MODO && !PROTO) || (QS.has('u') && (QS.has('v') || QS.has('variant')));   // enlace de un alumno: sin selector
 const U = (QS.get('u') || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30);
 const PRUEBA = QS.get('prueba') === '1';   // modo prueba de Jorge [14-dic]: no envía nada a PostHog y guarda aparte de los alumnos
 const SKEY = 'cunda-sim-' + T.id + '-' + V + '-' + (PRUEBA ? 'prueba-' : '') + (U || 'anon');
@@ -455,7 +455,7 @@ function fin(){
   <button class="arriba" id="arriba">↑ Cuadrícula</button><div style="height:64px"></div>
   ${FIJO ? '' : `<p class="aviso">Prototipo: para probar otra variante, usa la barra de arriba. <button id="rst" style="min-height:36px;padding:2px 10px;font-size:14px">Repetir esta variante</button></p>`}</div>`;
   $$('[data-v]').forEach(b => b.onclick = () => { S.ver = b.dataset.v; save(); fin(); });
-  // Cuadrícula de corrección (petición de Kevin, 14-dic): ir a una pregunta sin bajar por toda la página
+  // Cuadrícula de corrección (14-dic): ir a una pregunta sin bajar por toda la página
   $$('[data-ir]').forEach(b => b.onclick = () => { const n = +b.dataset.ir;
     if(S.ver !== 'todas' && !F.some(p => p.n === n)){ S.ver = 'todas'; save(); fin(); }
     const c = $(`#c${n}`); if(c) c.scrollIntoView({block:'start'}); });
