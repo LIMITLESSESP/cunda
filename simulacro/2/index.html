@@ -5,6 +5,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A0jv1niqsuvKrd1ZvxDmRyE0asuOYaOjVLQUlVYOlSc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://eu.i.posthog.com https://firestore.googleapis.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Cunda · Simulacro 2</title>
@@ -195,17 +196,19 @@ function ev(event, props){
     properties: Object.assign({simulacro: T.id, usuario: S.u || 'anon', variante: V, modo: MODO && !PROTO ? (MODO === 'd' ? 'examen' : 'normal') : 'prototipo', $process_person_profile: false}, props)});
   store(QKEY, cola); enviar();
 }
-let enviando = false;
+// [28-dic] Cupo de PostHog gastado: contesta 200 y tira los avisos (quota_limited). Se guardan, como mucho COLA_TOPE, y se prueba cada hora.
+const COLA_TOPE = 1000, LLENO_MS = 3600000; let enviando = false, llenoHasta = 0;
 async function enviar(){
-  if(!PH_ON || enviando || !cola.length) return;
+  if(!PH_ON || enviando || !cola.length || Date.now() < llenoHasta) return;
   enviando = true; const lote = cola.slice(0, 50);
   try{
     const r = await fetch(PH_URL, {method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true,
       body: JSON.stringify({api_key: PH_KEY, batch: lote})});
-    if(r.ok){ cola = cola.slice(lote.length); store(QKEY, cola); }
+    if(r.ok){ const lleno = ((await r.json().catch(() => 0) || {}).quota_limited || []).includes('events'); llenoHasta = lleno ? Date.now() + LLENO_MS : 0;
+      cola = lleno ? cola.slice(-COLA_TOPE) : cola.slice(lote.length); store(QKEY, cola); }
   }catch(e){}
   enviando = false;
-  if(cola.length) setTimeout(enviar, 15000);
+  if(cola.length) setTimeout(enviar, Math.max(15000, llenoHasta - Date.now()));
 }
 addEventListener('online', enviar); document.addEventListener('visibilitychange', enviar);
 
