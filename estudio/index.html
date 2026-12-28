@@ -5247,13 +5247,13 @@ if(PRUEBA){ const off = (+localStorage.getItem(PKEY_DIAS) || 0) * 86400000, D0 =
 const SINTETICO = QS.get('sintetico') === '1' || PRUEBA;        // sin PostHog: los eventos van a window.__eventos
 const PROB_COMPROBACION = 0.1;
 const AUTO_MS = DATA.auto_coincide_ms ?? 1200;   /* [J, 19-dic 12:02] 0,7 s «se ve pero muy rápido» en su móvil: 1,2 s */ let autoT = null;   // si lo escrito coincide, se puntúa sola tras AUTO_MS (0 = nunca); ver mostrar()
-const PLANTILLA = '2026-12-27b';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
+const PLANTILLA = '2026-12-28a';   // 17-dic: «version» era la del lote y no distinguía plantillas; súbelo en cada cambio de la plantilla
 /* [18-dic] Actualización sola. Una pestaña que se queda abierta días sin recargarse sigue con la página vieja y no recibe nada de lo
    publicado después. Ahora, fuera de sesión y al volver a la pestaña,
    la página se pide a sí misma sin caché y, si su huella (la pone estudio-generar.py: plantilla + librería + datos) es otra, se recarga.
    Nunca en mitad de una sesión ni en los 10 min siguientes a acabarla (no borra la pantalla final); como mucho una vez por versión
    (si la recarga devuelve la misma página, no insiste). Evento `recarga` con la huella vieja y la nueva; `huella` va en sesion_inicio. */
-const HUELLA = 'c303127a2bb0', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
+const HUELLA = '7158b05f2d2e', MIRAR_CADA_MS = 60000, TRAS_FIN_MS = 600000;
 let recargar = () => location.reload(), ultMirada = Date.now(), finSes = 0;
 async function mirarVersion(){
   if(ses || Date.now() - ultMirada < MIRAR_CADA_MS || Date.now() - finSes < TRAS_FIN_MS) return; ultMirada = Date.now();
@@ -5280,7 +5280,7 @@ const $ = s => document.querySelector(s), app = $('#app');
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ALMACEN = localStorage;   // modo prueba: claves aparte (prueba-), se borran con «Empezar de cero»
 function load(k){ try{ return JSON.parse(ALMACEN.getItem(k)); }catch(e){ return null; } }
-function store(k, v){ try{ ALMACEN.setItem(k, JSON.stringify(v)); }catch(e){} }
+function store(k, v){ try{ ALMACEN.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 const hoy = (d = new Date()) => d.toLocaleDateString('sv-SE', {timeZone: 'Europe/Madrid'});
 /* [J, 17-dic] Grupo de hermanas = tema + norma + número de artículo. Desde v2, fila_id = id y la regla
    «una fila por día» ya no separaba a las hermanas: 141 pares iban seguidos y en ~35 el enunciado de una dice la respuesta de la otra,
@@ -5293,7 +5293,10 @@ const POR_GRUPO = {}; for(const t of Object.values(POR_ID)) (POR_GRUPO[t.grupo] 
 
 /* estado: tarjetas[id] = carta FSRS (fechas en ISO), vistas[id], ult[id], hoy:{fecha,nuevas,filas}, retiradas[id] */
 let S = load(SKEY) || {tarjetas: {}, vistas: {}, ult: {}, retiradas: {}, dia: {fecha: '', nuevas: 0, filas: []}, sesiones: 0};
-function save(){ store(SKEY, S); }
+/* [27-dic, frente «Copia del progreso»] Dos pestañas a la vez: cada una guardaba lo suyo encima de lo de la otra. La marca dice qué pestaña guardó la
+   última; si fue otra, lo suyo se aparta (deOtra) y se guarda unido. S no cambia aquí: a media sesión no se junta nada. */
+const PESTANA = Math.random().toString(36).slice(2), TKEY = SKEY + '-pestana'; let deOtra = null; store(TKEY, PESTANA);
+function save(){ if(load(TKEY) !== PESTANA){ const G = load(SKEY); if(G && G.tarjetas) deOtra = G; store(TKEY, PESTANA); } store(SKEY, deOtra ? fusionar(S, deOtra) : S); }
 function carta(id){ const c = S.tarjetas[id]; if(!c) return null;
   return Object.assign({}, c, {due: new Date(c.due), last_review: c.last_review ? new Date(c.last_review) : undefined}); }
 function guardaCarta(id, c){ S.tarjetas[id] = Object.assign({}, c, {due: c.due.toISOString(), last_review: c.last_review ? new Date(c.last_review).toISOString() : null}); }
@@ -5456,23 +5459,32 @@ function planDia(ahora){
 }
 function masRepasos(){ const ahora = new Date(), en = new Set(S.dia.lote || []);
   const extra = prioridad(vencidas(ahora).filter(id => !en.has(id)), ahora).slice(0, MAS);
-  S.dia.lote = (S.dia.lote || []).concat(extra); S.dia.extra = (S.dia.extra || 0) + extra.length; save();
+  S.dia.lote = (S.dia.lote || []).concat(extra); S.dia.extra = (S.dia.extra || 0) + extra.length; S.dia.tPlan = Date.now(); save();
   ev('rescate_mas', {anadidas: extra.length}); }
 function quedanFuera(){ if(!S.dia.lote) return 0; const en = new Set(S.dia.lote); return vencidas(new Date()).filter(id => !en.has(id)).length; }
 
 /* ---- PostHog: cola guardada; reintenta hasta que llega ---- */
-let cola = load(QKEY) || []; window.__eventos = [];
+/* [27-dic, frente «Copia del progreso»] La cola es de todas las pestañas: se relee antes de tocarla (dos pestañas se borraban avisos o los mandaban dos
+   veces). Cada aviso lleva `uuid`: si se pierde la respuesta y se reenvía, PostHog lo cuenta una vez. Y va por tandas de ~40 KB: con `keepalive`
+   el navegador rechaza más de 64 KB, y la cola se quedaba atascada para siempre tras ~50 respuestas sin red. */
+const uuid = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+let cola = [], colaEnMemoria = false; window.__eventos = [];   // en memoria solo si el navegador no deja guardar
+function leeCola(){ const q = colaEnMemoria ? cola : load(QKEY) || []; q.forEach(e => { e.uuid = e.uuid || uuid(); }); return q; }
+function guardaCola(q){ cola = q; colaEnMemoria = !store(QKEY, q); }
+cola = leeCola();
 function ev(event, props){
-  const e = {event, distinct_id: U || 'anon', timestamp: new Date().toISOString(),
+  const e = {event, uuid: uuid(), distinct_id: U || 'anon', timestamp: new Date().toISOString(),
     properties: Object.assign({usuario: U || 'anon', lote: DATA.lote, version: DATA.version, plantilla: PLANTILLA, $process_person_profile: false}, props)};
   if(SINTETICO){ window.__eventos.push(e); return; }
-  cola.push(e); store(QKEY, cola); enviar();
+  guardaCola(leeCola().concat(e)); enviar();
 }
 let enviando = false;
 async function enviar(){
-  if(enviando || !cola.length) return; enviando = true; const lote = cola.slice(0, 50);
-  try{ const r = await fetch(PH_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true, body: JSON.stringify({api_key: PH_KEY, batch: lote})});
-    if(r.ok){ cola = cola.slice(lote.length); store(QKEY, cola); } }catch(e){}
+  if(enviando || !(cola = leeCola()).length) return; enviando = true; guardaCola(cola);
+  let n = 0, bytes = 0; while(n < cola.length && n < 50 && bytes < 40000) bytes += new TextEncoder().encode(JSON.stringify(cola[n++])).length;
+  const lote = cola.slice(0, n), van = new Set(lote.map(e => e.uuid));
+  try{ const r = await fetch(PH_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: bytes < 60000, body: JSON.stringify({api_key: PH_KEY, batch: lote})});
+    if(r.ok) guardaCola(leeCola().filter(e => !van.has(e.uuid))); }catch(e){}
   enviando = false; if(cola.length) setTimeout(enviar, 15000);
 }
 addEventListener('online', enviar); document.addEventListener('visibilitychange', enviar);
@@ -5486,28 +5498,53 @@ addEventListener('online', enviar); document.addEventListener('visibilitychange'
    Nunca se fusiona a media sesión. Si la nube falla, se estudia igual y se reintenta.
    [24-dic, hilo «Revisar la copia del progreso»] La versión leída es de cada pestaña (nLeida), no del navegador: una pestaña vieja subía su
    estado antiguo encima del nuevo. Se junta siempre, también con lo que otra pestaña dejó en este navegador; a media sesión, lo ajeno se
-   guarda aparte (ajeno) y sube unido. Un 403 se mira: si la versión no ha cambiado, es un rechazo y sale copia_error. */
-const NUBE_ID = 'cunda-copias', NUBE_CADA_MS = 120000, NUBE_ESPERA_MS = 8000;
+   guarda aparte (ajeno) y sube unido. Un 403 se mira: si la versión no ha cambiado, es un rechazo y sale copia_error.
+   [27-dic, frente «Copia del progreso»] Estudiar sin cobertura con el navegador vacío enseñaba como nuevas tarjetas ya aprendidas y, al volver la
+   red, esa respuesta suelta ganaba por reciente: una tarjeta de 40 días volvía a 2. Ahora cada tarjeta apunta cuándo se empezó (desde)
+   y sus últimas respuestas (hist): si la más reciente es una historia empezada después que la otra, sus respuestas se pasan, en orden, por el
+   algoritmo sobre la tarjeta que ya se conocía. Acertar a ciegas cuenta como acierto y fallar, como fallo (la primera versión solo adelantaba la
+   fecha y tapaba los fallos; lo encontró la revisión del PR 141). Y si la copia falla por la red, se reintenta sola. */
+const NUBE_ID = 'cunda-copias', NUBE_CADA_MS = 120000, NUBE_ESPERA_MS = 8000, NUBE_REINTENTO_MS = 30000;
 const LKEY = 'cunda-llave-' + (PRUEBA ? 'prueba-' : '') + U, LARGO_LLAVE = 20;   // alta() las hace de 20: con otra longitud, el enlace llegó cortado
 const LLAVE_URL = (QS.get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), LLAVE_GUARDADA = (() => { try{ return ALMACEN.getItem(LKEY) || ''; }catch(e){ return ''; } })(), LLAVE_MALA = LLAVE_URL.length !== LARGO_LLAVE && (QS.has('k') || (!!LLAVE_GUARDADA && LLAVE_GUARDADA.length !== LARGO_LLAVE));
 const LLAVE = (() => { if(LLAVE_URL.length !== LARGO_LLAVE) return LLAVE_GUARDADA.length === LARGO_LLAVE ? LLAVE_GUARDADA : ''; try{ ALMACEN.setItem(LKEY, LLAVE_URL); }catch(e){} return LLAVE_URL; })();
 const CKEY = 'cunda-copia-' + (PRUEBA ? 'prueba-' : '') + U + '-' + hashStr(LLAVE).toString(36);   // {n, h} por llave: última versión de la copia vista y huella de lo que llevaba
 const NUBE = !!(NUBE_ID && U && LLAVE && (!SINTETICO || PRUEBA) && window.crypto && crypto.subtle);
 const vacio = s => !Object.keys(s.tarjetas || {}).length && !(s.diasEstudio || []).length;
-const POR_TARJETA = ['tarjetas', 'vistas', 'ult', 'atasco', 'fallosTot', 'malas', 'primera'], UNION = ['retiradas', 'simFuera', 'logros'];   // «logros» aún no existe: cuando se construya, {id: fecha}
+const POR_TARJETA = ['tarjetas', 'vistas', 'ult', 'atasco', 'fallosTot', 'malas', 'primera', 'desde', 'hist'], UNION = ['retiradas', 'simFuera', 'logros'];   // «logros» aún no existe: cuando se construya, {id: fecha}
 const ms = x => x ? new Date(x).getTime() : 0, unidos = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+const HIST_MAX = 8;   // S.hist[id] = últimas respuestas [hora en ms, nota]
+function repasa(c, respuestas, desdeMs){   // aplica a una carta guardada respuestas dadas después, con el mismo algoritmo que calificar()
+  let k = Object.assign({}, c, {due: new Date(c.due), last_review: c.last_review ? new Date(c.last_review) : undefined});
+  for(const [t, nota] of respuestas) k = sched.next(k, new Date(Math.max(t, desdeMs)), nota).card;
+  return Object.assign({}, k, {due: k.due.toISOString(), last_review: k.last_review ? new Date(k.last_review).toISOString() : null}); }
 function fusionar(L, R){   // L = lo de este navegador, R = la copia. A igualdad de hora, una fija, para que los dos aparatos acaben igual
-  if(vacio(L)) return Object.assign({}, R, L.minElegidos ? {minElegidos: L.minElegidos} : {});
+  if(vacio(L)) return Object.assign({}, R, L.minElegidos ? {minElegidos: L.minElegidos, tMin: L.tMin} : {});
   const ultima = s => Math.max(0, ...Object.values(s.ult || {}).map(ms)), [A, B] = ultima(R) > ultima(L) ? [R, L] : [L, R];   // A = la más reciente: manda en lo que no es por tarjeta
   const F = Object.assign({}, B, A); POR_TARJETA.forEach(c => { if(L[c] || R[c]) F[c] = {}; });
   for(const id of unidos(Object.keys(L.tarjetas || {}), Object.keys(R.tarjetas || {}))){
     const l = (L.tarjetas || {})[id], r = (R.tarjetas || {})[id], tl = ms((L.ult || {})[id]), tr = ms((R.ult || {})[id]);
-    const x = !l ? R : r && (tr > tl || (tr === tl && JSON.stringify(r) > JSON.stringify(l))) ? R : L;   // misma hora exacta: gana la misma en los dos aparatos
-    POR_TARJETA.forEach(c => { if(x[c] && x[c][id] !== undefined) F[c][id] = x[c][id]; }); }
+    const D = s => ms((s.desde || {})[id]), H = s => (s.hist || {})[id] || [];
+    let x = !l ? R : !r ? L : tr !== tl ? (tr > tl ? R : L)   // la más reciente. Misma hora exacta: la de historia más larga; si no, la que menos aguanta (la que no tapa un fallo)
+      : D(L) && D(R) && D(L) !== D(R) ? (D(L) < D(R) ? L : R) : l.stability !== r.stability ? (l.stability < r.stability ? L : R) : JSON.stringify(r) > JSON.stringify(l) ? R : L;
+    const o = l && r && tl !== tr ? (x === L ? R : L) : null, h = o ? H(x) : [], tx = Math.max(tl, tr), to = Math.min(tl, tr), y = x;
+    const suelta = o && D(x) > (D(o) || to) && h.length && h[0][0] === D(x) && h[h.length - 1][0] === tx && !(x.atasco || {})[id];   // con sus respuestas completas; si faltan, manda la más reciente
+    if(suelta) x = o;
+    POR_TARJETA.forEach(c => { if(x[c] && x[c][id] !== undefined) F[c][id] = x[c][id]; });
+    if(suelta){ const ya = new Set(H(o).map(e => e[0])), faltan = h.filter(e => !ya.has(e[0]) && (e[0] > to || e[1] === 1));   // un fallo cuenta aunque la otra historia siguiera después
+      F.tarjetas[id] = repasa(o.tarjetas[id], faltan, to); F.ult[id] = y.ult[id]; F.vistas[id] = (F.vistas[id] || 0) + faltan.length;
+      if(F.fallosTot && F.fallosTot[id] !== undefined) F.fallosTot[id] += faltan.filter(e => e[1] === 1).length;
+      F.hist[id] = H(o).concat(faltan).sort((a, b) => a[0] - b[0]).slice(-HIST_MAX);
+      if(!D(o)) F.desde[id] = '1970-01-02T00:00:00.000Z'; } }   // las de antes del 27-dic no tienen `desde`: la historia más antigua posible, para que gane siempre a la suelta y a ninguna otra
+  const d0 = s => (s.diasEstudio || [])[0] || '';   // si la más reciente empezó de cero (navegador borrado y sin red), el ritmo y los tiempos son los de la otra
+  if(d0(B) && d0(A) > d0(B)) ['rampa', 'seg', 'segNueva', 'reg'].forEach(c => { if(B[c]) F[c] = B[c]; });
+  const M = (B.tMin || 0) > (A.tMin || 0) ? B : A; if(M.tMin){ F.minElegidos = M.minElegidos; F.tMin = M.tMin; }   // los minutos, los últimos que eligió, no los de la pestaña que contestó la última
   UNION.forEach(c => { if(L[c] || R[c]) F[c] = Object.assign({}, R[c], L[c]); });
   F.diasEstudio = unidos(L.diasEstudio, R.diasEstudio).sort(); F.sesiones = Math.max(L.sesiones || 0, R.sesiones || 0); F.segTotal = Math.max(L.segTotal || 0, R.segTotal || 0);
   if(L.dia && R.dia && L.dia.fecha === R.dia.fecha){ const a = A.dia, b = B.dia, d = F.dia = Object.assign({}, b, a);   // el mismo día en dos sitios: ni nuevas de más ni hermanas juntas
-    d.filas = unidos(a.filas, b.filas); if(a.nuevasIds || b.nuevasIds) d.nuevasIds = unidos(a.nuevasIds, b.nuevasIds); if(b.lote && !a.lote && !a.extra) delete d.extra; ['plan', 'lote'].forEach(c => { if(!(c in a)) delete d[c]; });   // el plan del día es el del más reciente
+    d.filas = unidos(a.filas, b.filas); if(a.nuevasIds || b.nuevasIds) d.nuevasIds = unidos(a.nuevasIds, b.nuevasIds); 
+    if((b.tPlan || 0) > (a.tPlan || 0)) ['plan', 'lote', 'extra', 'tPlan'].forEach(c => { if(c in b) d[c] = b[c]; else delete d[c]; });   // lo último que pidió el alumno («Repasar más», minutos)
+    else{ if(b.lote && !a.lote && !a.extra) delete d.extra; ['plan', 'lote'].forEach(c => { if(!(c in a)) delete d[c]; }); }   // si no pidió nada, el plan del más reciente
     d.nuevas = Math.max(a.nuevas || 0, b.nuevas || 0, (d.nuevasIds || []).length);
     ['fallos', 'cortes'].forEach(c => { if(a[c] || b[c]){ d[c] = Object.assign({}, b[c]); for(const [k, v] of Object.entries(a[c] || {})) d[c][k] = Math.max(v, d[c][k] || 0); } }); }
   return F; }
@@ -5543,25 +5580,28 @@ async function subir(){   // deja en la copia lo de ahora; lanza si no se puede
     leida(R); }
   throw new Error('copia 403 repetida'); }
 function leida(R){ nLeida = R.n; simsNube = R.sims || {}; if(R.n) ajeno = R.s; nubeLista = true; }   // otro aparato, otra pestaña o esta misma si se perdió la respuesta
-function otraPestana(){ const G = load(SKEY); if(G && G.tarjetas) S = fusionar(S, G); }   // lo que otra pestaña guardó en este navegador
+function otraPestana(){ const G = load(SKEY); if(G && G.tarjetas){ S = fusionar(S, G); deOtra = null; } }   // lo que otra pestaña guardó en este navegador
 function recibir(R){   // sin await: nada puede cambiar S entre medias
   const era = vacio(S), c = load(CKEY), de = JSON.stringify(S); let nuevo = false; otraPestana(); const antes = Object.keys(S.tarjetas).length;
   if(R.n){ S = fusionar(S, R.s); for(const [k, x] of Object.entries(R.sims)) if((load(simKey(+k)) || {}).fase !== 'fin') try{ ALMACEN.setItem(simKey(+k), x); nuevo = true; }catch(e){} } if(!vacio(S)) save();
   leida(R); ajeno = null; if(!c || c.n !== R.n) store(CKEY, {n: R.n}); const mas = Object.keys(S.tarjetas).length - antes; if(era) recuperadas = mas;
   if(R.n && (mas || !c || c.n !== R.n)) ev(era ? 'copia_recuperada' : 'copia_fusionada', {copia_n: R.n, tarjetas: antes + mas, anadidas: mas}); return nuevo || JSON.stringify(S) !== de; }   // true = cambia lo que se ve
+let reintento = 0; const nubeFalla = e => { nubeAviso(e); clearTimeout(reintento); if(e && (e.name === 'TypeError' || e.name === 'AbortError')) reintento = setTimeout(reintenta, NUBE_REINTENTO_MS); };   // solo si falló la red: un rechazo, el cupo agotado o una copia ilegible no se insisten
+function reintenta(){ clearTimeout(reintento); if(NUBE) ses ? copiar(true) : sincronizar(); }
+addEventListener('online', reintenta);
 async function sincronizar(){   // primero lee; fuera de sesión junta siempre; después sube
   if(!NUBE) return; if(nubeOcupada){ nubeOtra = true; return; } nubeOcupada = true; nubeOtra = false;   // ocupada: se repite al acabar, para no dejar fuera lo último
   try{ const R = await bajar(); if(ses) leida(R); else if(recibir(R) && enInicio) inicio();
-    await subir(); if(ajeno && !ses) nubeOtra = true; }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra) sincronizar(); }
+    await subir(); if(ajeno && !ses) nubeOtra = true; }catch(e){ nubeFalla(e); } nubeOcupada = false; if(nubeOtra) sincronizar(); }
 async function copiar(ya){   // durante la sesión, como mucho cada 2 min
   if(!NUBE || (!ya && Date.now() - nubeUlt < NUBE_CADA_MS)) return; if(nubeOcupada){ if(ya) nubeOtra = true; return; } if(!nubeLista){ nubeUlt = Date.now(); return sincronizar(); }
-  nubeOcupada = true; try{ await subir(); }catch(e){ nubeAviso(e); } nubeOcupada = false; if(nubeOtra || (ajeno && !ses)) sincronizar(); }
+  nubeOcupada = true; try{ await subir(); }catch(e){ nubeFalla(e); } nubeOcupada = false; if(nubeOtra || (ajeno && !ses)) sincronizar(); }
 document.addEventListener('visibilitychange', () => { if(document.hidden) copiar(true); else if(!ses) sincronizar(); });
 async function arrancar(){
   if(!NUBE || !vacio(S)){ inicio(); return sincronizar(); }
   app.innerHTML = '<h1>Cunda</h1><p id="buscando">Buscando tu progreso…</p>';   // navegador vacío: antes de enseñar «0 vistas», mirar si hay copia
   try{ const R = await bajar(); if(R.n) recibir(R); inicio(); sincronizar(); }
-  catch(e){ nubeAviso(e); app.innerHTML = `<h1>Cunda</h1><div class="box"><p style="margin:0"><b>No he podido comprobar si tienes progreso guardado.</b></p><p class="small mute" style="margin:6px 0 0">${/antiguo/.test(e.message) ? 'Este navegador es antiguo: actualiza el sistema o abre tu enlace en otro aparato.' : 'Mira que tengas conexión y prueba otra vez.'} Lo guardado no se ha perdido.</p></div>
+  catch(e){ nubeFalla(e); app.innerHTML = `<h1>Cunda</h1><div class="box"><p style="margin:0"><b>No he podido comprobar si tienes progreso guardado.</b></p><p class="small mute" style="margin:6px 0 0">${/antiguo/.test(e.message) ? 'Este navegador es antiguo: actualiza el sistema o abre tu enlace en otro aparato.' : 'Mira que tengas conexión y prueba otra vez.'} Lo guardado no se ha perdido.</p></div>
     <div class="row"><button class="primary" id="otravez">Probar otra vez</button></div><p><button class="link" id="sinesperar">Estudiar sin esperar</button></p>`;
     $('#otravez').onclick = arrancar; $('#sinesperar').onclick = inicio; } }
 function alta(){   // cunda.es/estudio/?alta=nombre: enlace con llave para un alumno nuevo (la llave se crea aquí y no se envía a ningún sitio)
@@ -5768,7 +5808,7 @@ function inicio(){
   <p class="mute small">Cada tarjeta esconde un dato. Intenta recordarlo, mira la respuesta y marca si lo sabías.</p>` : '<p><b>Hoy ya está.</b> Vuelve mañana.</p>' + masHTML()}
   ${simHTML()}
   ${MOTIVA ? motivaHTML() : `<div class="box">${progresoHTML()}</div>`}`;
-  app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.minElegidos = +b.dataset.min; if(!S.dia.empezado){ delete S.dia.plan; delete S.dia.lote; } save(); inicio(); });   // el tope sale del tiempo elegido: se rehace el plan si aún no ha empezado hoy
+  app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { S.minElegidos = +b.dataset.min; S.tMin = Date.now(); if(!S.dia.empezado){ S.dia.tPlan = S.tMin; delete S.dia.plan; delete S.dia.lote; } save(); inicio(); });   // el tope sale del tiempo elegido: se rehace el plan si aún no ha empezado hoy
   $('#go') && ($('#go').onclick = () => empezar());
   enlazaMas(); enlazaSim();
 }
@@ -5778,7 +5818,7 @@ function inicio(){
    Criterio: si alguien lo pulsa 2 de 4 días o más, se le sube el cupo. */
 const MAS_NUEVAS = 15;
 function sinVer(){ return DATA.tarjetas.filter(t => !S.tarjetas[t.id] && !S.retiradas[t.id]).length; }
-function masNuevas(){ nuevoDia(); S.dia.extra = (S.dia.extra || 0) + MAS_NUEVAS; save(); ev('mas_nuevas', {n: MAS_NUEVAS, extra_hoy: S.dia.extra, nuevas_hoy: S.dia.nuevas, cupo: cupoDia()}); }
+function masNuevas(){ nuevoDia(); S.dia.extra = (S.dia.extra || 0) + MAS_NUEVAS; S.dia.tPlan = Date.now(); save(); ev('mas_nuevas', {n: MAS_NUEVAS, extra_hoy: S.dia.extra, nuevas_hoy: S.dia.nuevas, cupo: cupoDia()}); }
 function enlazaMas(){ $('#mas') && ($('#mas').onclick = () => { masRepasos(); empezar(); }); $('#masn') && ($('#masn').onclick = () => { masNuevas(); empezar(); }); }
 function masHTML(){ const rep = quedanFuera() ? `<p class="mute small">¿Te sobra tiempo hoy? Si repasas más ahora, los próximos días irán más ligeros.</p><div class="row"><button id="mas">Repasar ${Math.min(MAS, quedanFuera())} más</button></div>` : '';
   const n = S.dia.lote ? 0 : Math.min(MAS_NUEVAS, sinVer());
@@ -6106,7 +6146,8 @@ function calificar(r){
   const diasDesde = S.ult[a.id] ? (ahora - new Date(S.ult[a.id])) / 86400000 : null;
   S.vistas[a.id] = (S.vistas[a.id] || 0) + 1; S.ult[a.id] = ahora.toISOString();
   nuevoDia();
-  S.fallosTot = S.fallosTot || {}; if(a.nueva) S.fallosTot[a.id] = 0;   // desde la primera vez, cuenta exacta
+  S.fallosTot = S.fallosTot || {}; if(a.nueva){ S.fallosTot[a.id] = 0; (S.desde = S.desde || {})[a.id] = S.ult[a.id]; if(S.hist) delete S.hist[a.id]; }   // desde la primera vez, cuenta exacta
+  S.hist = S.hist || {}; S.hist[a.id] = (S.hist[a.id] || []).concat([[+ahora, r]]).slice(-HIST_MAX);
   const nivel0 = a.atasc ? S.atasco[a.id].nivel : null; let fallosT = fallosTotal(a.id);
   if(r === 1 && !a.agotado){ S.fallosTot[a.id] = ++fallosT; if(a.comprobar && !a.coincide) apuntaMala(a.id, a.escrita); }
   if(a.atasc) sig = pasoAtascada(a.id, antes, r, ahora); else if(r === 1 && !a.agotado && fallosT >= ATASCO.fallos) sig = atascar(a.id, sig, ahora);
